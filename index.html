@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Minhas Despesas</title>
   <meta name="theme-color" content="#103C33">
+  <!-- Política de segurança: só roda código deste site e só conversa com o Supabase do projeto -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://qldgudxaixzzhlxkdxdw.supabase.co wss://qldgudxaixzzhlxkdxdw.supabase.co; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -81,8 +84,8 @@
   <input type="file" id="arqPlanilha" accept=".xlsx,.xls" hidden>
   <div id="aviso" class="aviso" hidden></div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <script src="lib-supabase-2.120.1.js"></script>
+  <script src="lib-xlsx-0.18.5.full.min.js" defer></script>
   <script src="config.js"></script>
   <script src="icones.js"></script>
   <script src="importador.js"></script>

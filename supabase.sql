@@ -63,5 +63,5 @@ grant select, insert, update, delete on public.lancamentos    to authenticated;
 -- para o Supabase gratuito não pausar o projeto por inatividade.
 -- ---------------------------------------------------------------------
 create or replace function public.ping() returns text
-language sql stable as $$ select 'ok'::text $$;
+language sql stable set search_path = '' as $$ select 'ok'::text $$;
 grant execute on function public.ping() to anon, authenticated;
