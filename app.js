@@ -3,13 +3,81 @@
   "use strict";
 
   const FIXAS_INICIAIS = ["Dízimo", "Cartão de crédito", "Academia", "Moto", "Gasolina", "Cabelo", "Celular"];
-  const NOMES_MES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
-  const ABREV_MES = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+  const NOMES_MES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+  const ABREV_MES = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
 
+  // ---------------- Ícones ----------------
+  const ICONES = window.ICONES || {};
+  const ic = (nome, extra = "") =>
+    `<svg class="ic ${extra}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[nome] || ICONES.tag || ""}</svg>`;
+  let nLogo = 0;
+  const LOGO = () => { const id = "lgLogo" + (++nLogo); return `<svg viewBox="0 0 44 44" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#22B07F"/><stop offset="1" stop-color="#0A6A4D"/></linearGradient></defs>
+    <path d="M9 12.5 27.5 6.2a2.4 2.4 0 0 1 3.1 1.6l1.5 4.7Z" fill="#7FD3AA"/>
+    <rect x="4" y="11" width="34" height="26" rx="7" fill="url(#${id})"/>
+    <rect x="25.5" y="19.5" width="14" height="10" rx="5" fill="#0B5B43"/>
+    <circle cx="31" cy="24.5" r="2.1" fill="#fff"/></svg>`; };
+  const ONDA = `<svg class="onda" viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M140 200 C 230 150, 260 70, 400 40 L400 200 Z" fill="rgba(255,255,255,.07)"/>
+    <path d="M250 200 C 310 160, 330 110, 400 95 L400 200 Z" fill="rgba(255,255,255,.07)"/></svg>`;
+
+  function pintarIconesEstaticos() {
+    document.querySelectorAll("i[data-ic]").forEach((el) => {
+      const extra = el.className || "";
+      el.outerHTML = ic(el.dataset.ic, extra);
+    });
+    document.querySelectorAll("[data-logo]").forEach((el) => (el.innerHTML = LOGO()));
+  }
+  pintarIconesEstaticos();
+
+  // Ícone pela descrição (sem acento, minúsculo)
+  const REGRAS_ICONE = [
+    [/\b(dizimo|oferta|igreja)/, "heart"],
+    [/\b(cartao|credito|nubank|fatura)/, "credit-card"],
+    [/\b(academia|whey|suplement|crossfit)/, "dumbbell"],
+    [/\b(moto|capacete)/, "motorbike"],
+    [/\b(gasolina|gasola|combust|posto|etanol)/, "fuel"],
+    [/\b(cabelo|barb|progressiva|salao)/, "scissors"],
+    [/\b(cell|cel|celular|recarga|telefone|chip)\b/, "smartphone"],
+    [/\b(farmacia|remedio|drogaria|minoxidil|pomada)/, "pill"],
+    [/\b(medic|consulta|exame|nutri|dentista|avaliacao)/, "stethoscope"],
+    [/\b(present|niver|aniversario)/, "gift"],
+    [/\bpizza/, "pizza"],
+    [/\b(sorvete|picole|sorvetes)/, "ice-cream-cone"],
+    [/\b(acai|acaik)/, "soup"],
+    [/\b(lanche|lanches|hamburg|burger|texas|salgad|coxinha|pastel|sanduich|marmit)/, "hamburger"],
+    [/\b(almoco|jantar|restaur|porcao|comida|churrasc|merenda)/, "utensils"],
+    [/\b(padaria|cafe|cafes)/, "coffee"],
+    [/\b(bolo|doce|chocolate|choc)/, "cake"],
+    [/\b(mercado|mercad|cesta|compras|quitanda|mercearia|feira)/, "shopping-cart"],
+    [/\b(shopping|shopp|loja|meli|amz|amazon|shopee|ml)\b/, "shopping-bag"],
+    [/\b(cine|cinema|filme|netflix|streaming)/, "film"],
+    [/\b(faculdade|curso|prova|escola|livro|sub)\b/, "graduation-cap"],
+    [/\b(net|internet|wifi)\b/, "wifi"],
+    [/\b(luz|energia)\b/, "zap"],
+    [/\b(agua)\b/, "droplet"],
+    [/\b(ipva|carro|captiva|uber|estacion|placa)/, "car"],
+    [/\b(roupa|blusa|camis|cueca|calca|tenis|sapato)/, "shirt"],
+    [/\b(fralda|bebe|nenem|bb)\b/, "baby"],
+    [/\b(pet|racao|cachorro|gato)\b/, "dog"],
+    [/\b(perfume|shampoo|desodor|barbeador|creme)/, "sparkles"],
+    [/\b(casa|aluguel|condominio)\b/, "house"],
+    [/\b(salario)/, "banknote"],
+    [/\b(comiss|bonus|ganho|rendimento|venda|ecomm|13)/, "hand-coins"],
+    [/\b(aposent|reserva|guardad|investi)/, "piggy-bank"],
+  ];
+  const PADRAO_TIPO = { variavel: "tag", receita: "banknote", guardado: "piggy-bank", fixa: "receipt" };
+  function iconeDe(texto, tipo) {
+    const n = Importador.norm(texto);
+    for (const [re, nome] of REGRAS_ICONE) if (re.test(n)) return nome;
+    return PADRAO_TIPO[tipo] || "tag";
+  }
+
+  // ---------------- Supabase ----------------
   const cfg = window.APP_CONFIG || {};
   const $app = document.getElementById("app");
-
   if (!cfg.SUPABASE_URL || cfg.SUPABASE_URL.includes("COLE-AQUI") || !window.supabase) {
+    document.body.classList.remove("deslogado");
     $app.innerHTML = `<div class="cartao"><h2>Falta configurar</h2>
       <p>Abra o arquivo <b>config.js</b> e cole a URL e a chave pública do seu projeto Supabase (veja o LEIAME).</p></div>`;
     return;
@@ -22,20 +90,19 @@
     user: null,
     aba: "mes",
     ano: hoje.getFullYear(),
-    mes: hoje.getMonth() + 1, // 1..12
-    fixas: [],                // todas (ativas e arquivadas)
-    lancs: [],                // do mês aberto
+    mes: hoje.getMonth() + 1,
+    fixas: [],
+    lancs: [],
     tipoRapido: "variavel",
+    popAno: hoje.getFullYear(),
   };
 
   // ---------------- Utilitários ----------------
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmt = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-  const brl = (v) => fmt.format(v || 0);
-  const fmtN = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
-  const curto = (v) => fmtN.format(v || 0); // tabela do ano: sem centavos, cabe no celular
+  const brl = (v) => fmt.format(v || 0).replace(/\u00a0/g, " ");
+  const fmtN = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
   const num2 = (v) => (v === null || v === undefined || v === "" ? "" : Number(v).toFixed(2).replace(".", ","));
-  const soma = (arr) => Math.round(arr.reduce((s, l) => s + Number(l.valor || 0), 0) * 100) / 100;
   const pad = (n) => String(n).padStart(2, "0");
   const iso = (a, m, d) => `${a}-${pad(m)}-${pad(d)}`;
   const inicioMes = (a, m) => iso(a, m, 1);
@@ -43,9 +110,8 @@
   const diasNoMes = (a, m) => new Date(a, m, 0).getDate();
   const ehMesAtual = () => st.ano === hoje.getFullYear() && st.mes === hoje.getMonth() + 1;
 
-  // Aceita "50", "50,5", "1.234,56", "1234.56"
   function lerValor(txt) {
-    let s = String(txt ?? "").trim().replace(/[R$\s]/g, "");
+    let s = String(txt ?? "").trim().replace(/[R$\s\u00a0—-]/g, "");
     if (!s) return null;
     if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
     const v = Number(s);
@@ -68,8 +134,7 @@
     checar(r, "carregar despesas fixas");
     st.fixas = r.data;
     if (!st.fixas.length) {
-      const novas = FIXAS_INICIAIS.map((nome, i) => ({ nome, ordem: i }));
-      const r2 = await sb.from("despesas_fixas").insert(novas).select();
+      const r2 = await sb.from("despesas_fixas").insert(FIXAS_INICIAIS.map((nome, i) => ({ nome, ordem: i }))).select();
       checar(r2, "criar despesas fixas");
       st.fixas = r2.data.sort((a, b) => a.ordem - b.ordem);
     }
@@ -83,7 +148,6 @@
     st.lancs = r.data;
   }
 
-  // Busca tudo de um intervalo, paginando (o Supabase devolve no máximo 1000 por vez)
   async function buscarTudo(colunas, de, ate) {
     const todos = [];
     for (let i = 0; ; i += 1000) {
@@ -107,29 +171,19 @@
     return t;
   }
 
-  // ---------------- Cabeçalho / navegação ----------------
+  // ---------------- Navegação / cabeçalho ----------------
   function atualizarTopo() {
-    const nav = document.getElementById("navPeriodo");
-    const rot = document.getElementById("rotuloPeriodo");
-    nav.hidden = !st.user || st.aba === "ajustes";
-    rot.textContent = st.aba === "ano" ? String(st.ano) : `${NOMES_MES[st.mes - 1]} ${st.ano}`;
-    document.getElementById("abas").hidden = !st.user;
-    document.querySelectorAll("#abas button").forEach((b) => b.classList.toggle("ativa", b.dataset.aba === st.aba));
-    document.getElementById("usuario").textContent = st.user ? st.user.email : "";
+    document.body.classList.toggle("deslogado", !st.user);
+    document.body.classList.toggle("aba-ajustes", st.aba === "ajustes");
+    document.getElementById("titulo").textContent =
+      st.aba === "mes" ? "Visão mensal" : st.aba === "ano" ? "Visão anual" : "Ajustes";
+    document.getElementById("periodoWrap").hidden = st.aba === "ajustes";
+    document.getElementById("rotuloPeriodo").textContent = st.aba === "ano" ? String(st.ano) : `${NOMES_MES[st.mes - 1]} ${st.ano}`;
+    document.querySelectorAll("[data-aba]").forEach((b) => b.classList.toggle("ativa", b.dataset.aba === st.aba));
+    document.getElementById("usuarioSidebar").textContent = st.user ? st.user.email : "";
+    fecharPop();
   }
-
-  async function mudarPeriodo(delta) {
-    if (st.aba === "ano") st.ano += delta;
-    else {
-      st.mes += delta;
-      if (st.mes < 1) { st.mes = 12; st.ano--; }
-      if (st.mes > 12) { st.mes = 1; st.ano++; }
-    }
-    await abrir(st.aba);
-  }
-  document.getElementById("btnAnterior").onclick = () => mudarPeriodo(-1);
-  document.getElementById("btnProximo").onclick = () => mudarPeriodo(1);
-  document.querySelectorAll("#abas button").forEach((b) => (b.onclick = () => abrir(b.dataset.aba)));
+  document.querySelectorAll("[data-aba]").forEach((b) => (b.onclick = () => abrir(b.dataset.aba)));
 
   async function abrir(aba) {
     st.aba = aba;
@@ -142,21 +196,79 @@
     window.scrollTo(0, 0);
   }
 
+  // Seletor de período (mês/ano)
+  const $pop = document.getElementById("popPeriodo");
+  function fecharPop() { $pop.hidden = true; }
+  function desenharPop() {
+    if (st.aba === "ano") {
+      const anos = []; for (let a = hoje.getFullYear() + 1; a >= hoje.getFullYear() - 7; a--) anos.push(a);
+      $pop.innerHTML = `<div class="pop-topo"><span>Escolha o ano</span></div>
+        <div class="pop-grade">${anos.map((a) => `<button data-ano="${a}" class="${a === st.ano ? "sel" : ""}">${a}</button>`).join("")}</div>`;
+    } else {
+      $pop.innerHTML = `<div class="pop-topo">
+          <button data-nav="-1" aria-label="Ano anterior">${ic("chevron-left")}</button>
+          <span>${st.popAno}</span>
+          <button data-nav="1" aria-label="Próximo ano">${ic("chevron-right")}</button></div>
+        <div class="pop-grade">${ABREV_MES.map((m, i) =>
+          `<button data-mes="${i + 1}" class="${st.popAno === st.ano && i + 1 === st.mes ? "sel" : ""}">${m}</button>`).join("")}</div>`;
+    }
+  }
+  document.getElementById("btnPeriodo").onclick = (e) => {
+    e.stopPropagation();
+    if (!$pop.hidden) return fecharPop();
+    st.popAno = st.ano; desenharPop(); $pop.hidden = false;
+  };
+  $pop.onclick = (e) => {
+    e.stopPropagation();
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.nav) { st.popAno += Number(b.dataset.nav); desenharPop(); return; }
+    if (b.dataset.mes) { st.mes = Number(b.dataset.mes); st.ano = st.popAno; abrir("mes"); }
+    if (b.dataset.ano) { st.ano = Number(b.dataset.ano); abrir("ano"); }
+  };
+  document.addEventListener("click", fecharPop);
+
   // ---------------- Login ----------------
   function telaLogin() {
     atualizarTopo();
-    $app.innerHTML = `
-      <form class="cartao login" id="formLogin">
-        <h2>Entrar</h2>
-        <label>E-mail <input type="email" name="email" autocomplete="username" required></label>
-        <label>Senha <input type="password" name="senha" autocomplete="current-password" required></label>
-        <div class="erro" id="erroLogin"></div>
-        <button class="primario" type="submit">Entrar</button>
-        <p class="nota">O usuário é criado uma vez no painel do Supabase (veja o LEIAME).</p>
-      </form>`;
-    document.getElementById("formLogin").onsubmit = async (ev) => {
+    document.getElementById("login").innerHTML = `
+      <div class="login-cartao">
+        <div class="login-topo">
+          <svg class="fundo" viewBox="0 0 460 330" preserveAspectRatio="none" aria-hidden="true">
+            <defs><linearGradient id="lgLogin" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#0D4A3A"/><stop offset=".6" stop-color="#0E6B4F"/><stop offset="1" stop-color="#0A8A62"/></linearGradient></defs>
+            <path d="M0 0H460V250C390 250 330 300 230 300S60 245 0 290Z" fill="url(#lgLogin)"/>
+            <path d="M460 170C400 210 360 250 300 270L460 260Z" fill="#14936A" opacity=".55"/>
+          </svg>
+          <div class="conteudo-topo">
+            <span class="carteira">${ic("wallet")}
+              <svg class="brilho" width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"><path d="M9 14 6 5M17 17 25 9M19 27h9"/></svg></span>
+            <h1>Minhas Despesas</h1>
+            <svg class="risco" viewBox="0 0 120 12"><path d="M4 9C40 2 80 2 116 6" stroke="#2BD38F" stroke-width="4" fill="none" stroke-linecap="round"/></svg>
+          </div>
+        </div>
+        <form class="login-form" id="formLogin">
+          <h2>Entrar</h2>
+          <p class="sub">Acesse sua conta para gerenciar suas despesas.</p>
+          <label class="campo">E-mail
+            <span class="entrada">${ic("mail")}<input type="email" name="email" placeholder="E-mail" autocomplete="username" required></span>
+          </label>
+          <label class="campo">Senha
+            <span class="entrada">${ic("lock")}<input type="password" name="senha" placeholder="Senha" autocomplete="current-password" required>
+              <button type="button" class="olho" id="btnOlho" aria-label="Mostrar senha">${ic("eye")}</button></span>
+          </label>
+          <div class="erro" id="erroLogin"></div>
+          <button class="btn btn-primario" type="submit">Entrar</button>
+        </form>
+      </div>`;
+    const f = document.getElementById("formLogin");
+    document.getElementById("btnOlho").onclick = (e) => {
+      const ver = f.senha.type === "password";
+      f.senha.type = ver ? "text" : "password";
+      e.currentTarget.innerHTML = ic(ver ? "eye-off" : "eye");
+    };
+    f.onsubmit = async (ev) => {
       ev.preventDefault();
-      const f = ev.target, btn = f.querySelector("button");
+      const btn = f.querySelector("button[type=submit]");
       btn.disabled = true;
       const { error } = await sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.senha.value });
       btn.disabled = false;
@@ -169,7 +281,6 @@
   function telaMes() {
     const t = totaisDe(st.lancs);
     const porFixa = new Map(st.lancs.filter((l) => l.tipo === "fixa" && l.fixa_id).map((l) => [l.fixa_id, l]));
-    // Mostra as fixas ativas + arquivadas que tenham valor neste mês (para o total bater)
     const fixasMes = st.fixas.filter((f) => f.ativo || porFixa.has(f.id));
     const fixasSemCadastro = st.lancs.filter((l) => l.tipo === "fixa" && !st.fixas.some((f) => f.id === l.fixa_id));
     const variaveis = st.lancs.filter((l) => l.tipo === "variavel");
@@ -179,75 +290,86 @@
     let dica = "";
     if (ehMesAtual() && t.sobra > 0) {
       const faltam = diasNoMes(st.ano, st.mes) - hoje.getDate() + 1;
-      dica = `≈ ${brl(t.sobra / faltam)} por dia nos ${faltam} dia(s) que faltam`;
+      dica = `${brl(t.sobra / faltam)} por dia · ${faltam} ${faltam === 1 ? "dia restante" : "dias restantes"}`;
     } else if (t.sobra < 0) dica = "Gastou mais do que entrou neste mês";
     else if (!t.receita) dica = "Lance o salário em “Entrada” para ver quanto sobra";
+    else dica = "Mês fechado";
 
     const descricoes = [...new Set(st.lancs.filter((l) => l.tipo !== "fixa").map((l) => l.descricao))].slice(0, 50);
     const diaPadrao = ehMesAtual() ? hoje.getDate() : 1;
 
     $app.innerHTML = `
-      <section class="cartao sobra">
-        <div class="rotulo">Sobra para passar o mês</div>
-        <div class="valor ${t.sobra < 0 ? "negativo" : ""}">${brl(t.sobra)}</div>
-        <div class="dica">${esc(dica)}</div>
-        <div class="resumo">
-          <div class="r-entrada"><b>${brl(t.receita)}</b><span>Entradas</span></div>
-          <div class="r-fixa"><b>${brl(t.fixa)}</b><span>Fixas</span></div>
-          <div class="r-var"><b>${brl(t.variavel)}</b><span>Variáveis</span></div>
-          <div class="r-guard"><b>${brl(t.guardado)}</b><span>Guardado</span></div>
+      <section class="hero hero-mes">
+        ${ONDA}
+        <div class="hero-icone">${ic("wallet")}</div>
+        <div class="hero-divisor"></div>
+        <div class="hero-texto">
+          <div class="hero-rotulo">Sobra para passar o mês</div>
+          <div class="hero-valor ${t.sobra < 0 ? "negativo" : ""}">${brl(t.sobra)}</div>
+          <div class="hero-dica">${esc(dica)}</div>
         </div>
       </section>
 
-      <section class="cartao">
-        <div class="tipos" id="tiposRapido">
-          <button data-tipo="variavel">Gasto</button>
-          <button data-tipo="receita">Entrada</button>
-          <button data-tipo="guardado">Guardei</button>
-        </div>
-        <form class="form-rapido" id="formRapido" autocomplete="off">
-          <input name="descricao" list="sugestoes" required maxlength="80">
-          <input name="valor" inputmode="decimal" placeholder="R$ 0,00" required>
-          <div class="linha2">
-            <input name="data" type="date" value="${iso(st.ano, st.mes, diaPadrao)}"
-                   min="${inicioMes(st.ano, st.mes)}" max="${iso(st.ano, st.mes, diasNoMes(st.ano, st.mes))}" required>
-            <button class="primario" type="submit">Adicionar</button>
+      <section class="stats">
+        <div class="stat verde">${ic("arrow-down")}<div><small>Entradas</small><b>${brl(t.receita)}</b></div></div>
+        <div class="stat coral">${ic("credit-card")}<div><small>Despesas fixas</small><b>${brl(t.fixa)}</b></div></div>
+        <div class="stat coral">${ic("shopping-cart")}<div><small>Gastos variáveis</small><b>${brl(t.variavel)}</b></div></div>
+        <div class="stat verde">${ic("piggy-bank")}<div><small>Guardado</small><b>${brl(t.guardado)}</b></div></div>
+      </section>
+
+      <section class="cartao novo">
+        <h2>Novo lançamento</h2>
+        <form class="novo-linha" id="formRapido" autocomplete="off">
+          <div class="tipos" id="tiposRapido">
+            <button type="button" data-tipo="variavel">${ic("shopping-cart")}Gasto</button>
+            <button type="button" data-tipo="receita">${ic("arrow-down")}Entrada</button>
+            <button type="button" data-tipo="guardado">${ic("piggy-bank")}Guardei</button>
+          </div>
+          <div class="campos">
+            <label class="c-desc">Descrição<input name="descricao" list="sugestoes" required maxlength="80"></label>
+            <label>Valor<input name="valor" inputmode="decimal" placeholder="R$ 0,00" required></label>
+            <label>Data<input name="data" type="date" value="${iso(st.ano, st.mes, diaPadrao)}"
+                   min="${inicioMes(st.ano, st.mes)}" max="${iso(st.ano, st.mes, diasNoMes(st.ano, st.mes))}" required></label>
+            <div class="c-btn"><button class="btn btn-primario" type="submit">Adicionar</button></div>
           </div>
           <datalist id="sugestoes">${descricoes.map((d) => `<option value="${esc(d)}">`).join("")}</datalist>
         </form>
       </section>
 
-      <section class="cartao">
-        <h2>Despesas fixas <small>${brl(t.fixa)}</small></h2>
-        <div id="listaFixas">
-          ${fixasMes.map((f) => {
-            const l = porFixa.get(f.id);
-            const padrao = f.valor_padrao !== null ? `padrão ${brl(f.valor_padrao)}` : "";
-            return `<div class="fixa-linha ${f.ativo ? "" : "arquivada"}">
-              <div class="nome">${esc(f.nome)}${f.ativo ? "" : " (excluída)"}<small>${padrao}</small></div>
-              <input data-fixa="${f.id}" inputmode="decimal" placeholder="${f.valor_padrao !== null ? num2(f.valor_padrao) : "0,00"}"
-                     value="${l ? num2(l.valor) : ""}" aria-label="Valor de ${esc(f.nome)}">
-            </div>`;
-          }).join("")}
-          ${fixasSemCadastro.map((l) => `<div class="fixa-linha arquivada"><div class="nome">${esc(l.descricao)}</div><b>${brl(l.valor)}</b></div>`).join("")}
-        </div>
-        ${fixasMes.length ? "" : `<p class="vazio">Nenhuma despesa fixa. Cadastre em Ajustes.</p>`}
-        <button class="link" id="btnPreencher">Preencher vazias com o mês anterior / valor padrão</button>
-      </section>
-
-      ${secaoLista("Gastos variáveis", variaveis, t.variavel, "Nenhum gasto variável ainda.")}
-      ${secaoLista("Entradas", receitas, t.receita, "Nenhuma entrada. Lance o salário acima, em “Entrada”.")}
-      ${secaoLista("Guardado", guardados, t.guardado, "Nada guardado neste mês ainda.")}
+      <div class="grade-2">
+        <section class="cartao">
+          <h2 class="cartao-titulo">${ic("credit-card")}Despesas fixas
+            <button class="btn-icone" id="btnEditarFixas" title="Gerenciar despesas fixas" style="margin-left:auto">${ic("pencil")}</button></h2>
+          <div id="listaFixas">
+            ${fixasMes.map((f) => {
+              const l = porFixa.get(f.id);
+              return `<div class="linha-item ${f.ativo ? "" : "inativa"}">${ic(iconeDe(f.nome, "fixa"))}
+                <span class="nome">${esc(f.nome)}${f.ativo ? "" : "<small>excluída</small>"}</span>
+                <label class="pill-valor"><input data-fixa="${f.id}" inputmode="decimal"
+                  placeholder="${f.valor_padrao !== null ? brl(f.valor_padrao) : "R$ 0,00"}"
+                  value="${l ? brl(l.valor) : ""}" aria-label="Valor de ${esc(f.nome)}">${ic("pencil")}</label>
+              </div>`;
+            }).join("")}
+            ${fixasSemCadastro.map((l) => `<div class="linha-item inativa">${ic("receipt")}<span class="nome">${esc(l.descricao)}</span>
+              <span class="pill-valor"><span>${brl(l.valor)}</span></span></div>`).join("")}
+          </div>
+          ${fixasMes.length ? "" : `<p class="vazio">Nenhuma despesa fixa. Cadastre em Ajustes.</p>`}
+          <button class="link" id="btnPreencher">Preencher vazias com o mês anterior / valor padrão</button>
+        </section>
+        ${secaoLista("Gastos variáveis", "shopping-cart", variaveis, t.variavel, "Nenhum gasto variável ainda.", "variavel")}
+        ${secaoLista("Entradas", "arrow-down", receitas, t.receita, "Nenhuma entrada. Lance o salário em “Entrada”.", "receita")}
+        ${secaoLista("Guardado", "piggy-bank", guardados, t.guardado, "Nada guardado neste mês ainda.", "guardado")}
+      </div>
     `;
 
-    // Tipo do lançamento rápido
-    const placeholders = { variavel: "Ex.: Pizza", receita: "Ex.: Salário, comissão", guardado: "Ex.: Casa, aposentadoria" };
+    const placeholders = { variavel: "Ex.: Farmácia", receita: "Ex.: Salário, comissão", guardado: "Ex.: Casa, aposentadoria" };
     const form = document.getElementById("formRapido");
     const marcarTipo = () => {
       document.querySelectorAll("#tiposRapido button").forEach((b) => b.classList.toggle("ativo", b.dataset.tipo === st.tipoRapido));
       form.descricao.placeholder = placeholders[st.tipoRapido];
     };
-    document.querySelectorAll("#tiposRapido button").forEach((b) => (b.onclick = () => { st.tipoRapido = b.dataset.tipo; marcarTipo(); form.descricao.focus(); }));
+    document.querySelectorAll("#tiposRapido button").forEach((b) =>
+      (b.onclick = () => { st.tipoRapido = b.dataset.tipo; marcarTipo(); form.descricao.focus(); }));
     marcarTipo();
 
     form.onsubmit = async (ev) => {
@@ -256,35 +378,39 @@
       if (!valor) { aviso("Valor inválido", true); form.valor.focus(); return; }
       const btn = form.querySelector("button[type=submit]"); btn.disabled = true;
       try {
-        const r = await sb.from("lancamentos").insert({
+        checar(await sb.from("lancamentos").insert({
           tipo: st.tipoRapido, descricao: form.descricao.value.trim(), valor, data: form.data.value,
-        });
-        checar(r, "adicionar");
+        }), "adicionar");
         aviso("Adicionado ✓");
-        await carregarMes(); telaMes();
-        document.querySelector("#formRapido [name=descricao]").focus();
+        const y = window.scrollY;
+        await carregarMes(); telaMes(); window.scrollTo(0, y);
+        document.querySelector("#formRapido [name=descricao]").focus({ preventScroll: true });
       } catch (e) { btn.disabled = false; }
     };
 
-    // Valores das fixas: salva ao sair do campo
     document.querySelectorAll("#listaFixas input[data-fixa]").forEach((inp) => {
-      inp.onchange = () => salvarFixaDoMes(inp);
+      inp.onfocus = () => { inp.value = inp.value ? num2(lerValor(inp.value)) : ""; inp.select(); };
+      inp.onblur = () => salvarFixaDoMes(inp);
       inp.onkeydown = (e) => { if (e.key === "Enter") inp.blur(); };
     });
     document.getElementById("btnPreencher").onclick = preencherFixas;
-
+    document.getElementById("btnEditarFixas").onclick = () => abrir("ajustes");
+    document.querySelectorAll("[data-novo]").forEach((b) => (b.onclick = () => {
+      st.tipoRapido = b.dataset.novo; marcarTipo();
+      form.scrollIntoView({ behavior: "smooth", block: "center" }); form.descricao.focus({ preventScroll: true });
+    }));
     document.querySelectorAll("[data-lanc]").forEach((li) => (li.onclick = () => editarLanc(li.dataset.lanc)));
   }
 
-  function secaoLista(titulo, itens, total, vazio) {
+  function secaoLista(titulo, icone, itens, total, vazio, tipo) {
     return `<section class="cartao">
-      <h2>${titulo} <small>${brl(total)}</small></h2>
-      ${itens.length ? `<ul class="lista">${itens.map((l) => `
-        <li class="clicavel" data-lanc="${l.id}">
-          <span class="dia">${l.data.slice(8, 10)}/${l.data.slice(5, 7)}</span>
-          <span class="desc">${esc(l.descricao)}</span>
-          <span class="val">${brl(l.valor)}</span>
-        </li>`).join("")}</ul>` : `<p class="vazio">${vazio}</p>`}
+      <h2 class="cartao-titulo">${ic(icone)}${titulo}<span class="total">${brl(total)}</span>
+        <button class="btn-icone" data-novo="${tipo}" title="Adicionar em ${titulo}">${ic("plus")}</button></h2>
+      ${itens.length ? itens.map((l) => `
+        <div class="linha-item clicavel" data-lanc="${l.id}">${ic(iconeDe(l.descricao, l.tipo))}
+          <span class="nome">${esc(l.descricao)}<small>${l.data.slice(8, 10)}/${l.data.slice(5, 7)}</small></span>
+          <span class="pill-valor"><span>${brl(l.valor)}</span>${ic("pencil")}</span>
+        </div>`).join("") : `<p class="vazio">${vazio}</p>`}
     </section>`;
   }
 
@@ -292,7 +418,9 @@
     const fixa = st.fixas.find((f) => f.id === inp.dataset.fixa);
     const atual = st.lancs.find((l) => l.tipo === "fixa" && l.fixa_id === fixa.id);
     const valor = lerValor(inp.value);
-    if (Number.isNaN(valor)) { aviso("Valor inválido", true); inp.value = atual ? num2(atual.valor) : ""; return; }
+    const antes = atual ? Number(atual.valor) : null;
+    if (Number.isNaN(valor)) { aviso("Valor inválido", true); inp.value = atual ? brl(atual.valor) : ""; return; }
+    if ((valor || null) === antes) { inp.value = atual ? brl(atual.valor) : ""; return; } // nada mudou
     try {
       if (valor === null || valor === 0) {
         if (atual) checar(await sb.from("lancamentos").delete().eq("id", atual.id), "apagar valor");
@@ -303,9 +431,10 @@
           tipo: "fixa", fixa_id: fixa.id, descricao: fixa.nome, valor, data: inicioMes(st.ano, st.mes),
         }), "salvar");
       }
-      await carregarMes(); telaMes();
+      const y = window.scrollY;
+      await carregarMes(); telaMes(); window.scrollTo(0, y);
       const novo = document.querySelector(`#listaFixas input[data-fixa="${fixa.id}"]`);
-      if (novo) { novo.classList.add("salvo"); setTimeout(() => novo.classList.remove("salvo"), 900); }
+      if (novo) { novo.parentElement.classList.add("salvo"); setTimeout(() => novo.parentElement.classList.remove("salvo"), 900); }
     } catch (e) { /* aviso já mostrado */ }
   }
 
@@ -342,6 +471,11 @@
     dlg.showModal();
   }
   document.getElementById("btnCancelarLanc").onclick = () => dlg.close();
+  dlg.addEventListener("click", (e) => { // toque fora da janela fecha
+    if (e.target !== dlg) return;
+    const r = dlg.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close();
+  });
   fEd.onsubmit = async (ev) => {
     ev.preventDefault();
     const valor = lerValor(fEd.valor.value);
@@ -351,7 +485,7 @@
         tipo: fEd.tipo.value, descricao: fEd.descricao.value.trim(), valor, data: fEd.data.value,
       }).eq("id", editando.id), "salvar");
       dlg.close(); aviso("Salvo ✓");
-      await carregarMes(); telaMes();
+      const y = window.scrollY; await carregarMes(); telaMes(); window.scrollTo(0, y);
     } catch (e) { /* aviso já mostrado */ }
   };
   document.getElementById("btnExcluirLanc").onclick = async () => {
@@ -359,20 +493,28 @@
     try {
       checar(await sb.from("lancamentos").delete().eq("id", editando.id), "excluir");
       dlg.close(); aviso("Excluído");
-      await carregarMes(); telaMes();
+      const y = window.scrollY; await carregarMes(); telaMes(); window.scrollTo(0, y);
     } catch (e) { /* aviso já mostrado */ }
   };
 
   // ---------------- Tela do ano ----------------
+  function escalaBonita(max) {
+    if (max <= 0) return { topo: 1000, passo: 500 };
+    const bruto = max / 7;
+    const pot = Math.pow(10, Math.floor(Math.log10(bruto)));
+    const passo = [1, 2, 2.5, 5, 10].map((m) => m * pot).find((p) => p >= bruto);
+    return { topo: Math.ceil(max / passo) * passo, passo };
+  }
+
   async function telaAno() {
     $app.innerHTML = `<p class="carregando">Carregando ${st.ano}…</p>`;
     const lancs = await buscarTudo("data, tipo, valor, fixa_id, descricao", inicioMes(st.ano, 1), inicioMes(st.ano + 1, 1));
     const meses = Array.from({ length: 12 }, (_, i) => totaisDe(lancs.filter((l) => Number(l.data.slice(5, 7)) === i + 1)));
     const ano = totaisDe(lancs);
     const comDados = meses.filter((m) => m.receita || m.gastos || m.guardado).length;
-    const maxBarra = Math.max(1, ...meses.map((m) => m.gastos + m.guardado));
+    const { topo, passo } = escalaBonita(Math.max(...meses.map((m) => m.gastos + m.guardado)));
+    const ticks = []; for (let v = 0; v <= topo + 0.001; v += passo) ticks.push(v);
 
-    // Total por despesa fixa no ano
     const porFixa = {};
     for (const l of lancs.filter((x) => x.tipo === "fixa")) {
       const f = st.fixas.find((x) => x.id === l.fixa_id);
@@ -382,153 +524,190 @@
     const fixasOrd = Object.entries(porFixa).sort((a, b) => b[1] - a[1]);
 
     $app.innerHTML = `
-      <section class="cartao sobra">
-        <div class="rotulo">Guardado em ${st.ano}</div>
-        <div class="valor">${brl(ano.guardado)}</div>
-        <div class="dica">${comDados ? `Gastos: ${brl(ano.gastos)} · média ${brl(ano.gastos / comDados)} por mês` : "Sem lançamentos neste ano"}</div>
+      <section class="ano-topo">
+        <div class="hero hero-ano">${ONDA}
+          <div class="rot">${ic("coins")}Guardado em ${st.ano}</div>
+          <div class="valor">${brl(ano.guardado)}</div>
+        </div>
+        <div class="kpi coral">${ic("tag")}<small>Gastos no ano</small><b>${brl(ano.gastos)}</b></div>
+        <div class="kpi verde">${ic("chart-no-axes-column")}<small>Média mensal de gastos</small><b>${brl(comDados ? ano.gastos / comDados : 0)}</b></div>
       </section>
 
       <section class="cartao">
-        <h2>Mês a mês</h2>
-        <div class="barras">${meses.map((m) => `
-          <div class="col" title="${brl(m.gastos)} gastos, ${brl(m.guardado)} guardado">
-            <div class="guard" style="height:${(m.guardado / maxBarra) * 100}%"></div>
-            <div class="gasto" style="height:${(m.gastos / maxBarra) * 100}%"></div>
-          </div>`).join("")}</div>
-        <div class="eixo">${ABREV_MES.map((m) => `<span>${m}</span>`).join("")}</div>
-        <div class="legenda"><span><i style="background:#d98b6d"></i>Gastos</span><span><i style="background:#6fb293"></i>Guardado</span></div>
+        <h2 class="cartao-titulo">Mês a mês</h2>
+        <div class="grafico">
+          <div class="eixo-y">${ticks.map((v) => `<span>${fmtN.format(v)}</span>`).join("")}</div>
+          <div class="area">
+            ${ticks.slice(1).map((v) => `<div class="grade" style="bottom:${(v / topo) * 100}%"></div>`).join("")}
+            <div class="barras">${meses.map((m, i) => `
+              <div class="col" data-mes="${i + 1}" title="${NOMES_MES[i]}: ${brl(m.gastos)} gastos, ${brl(m.guardado)} guardado">
+                <div class="guard" style="height:${(m.guardado / topo) * 100}%"></div>
+                <div class="gasto" style="height:${(m.gastos / topo) * 100}%"></div>
+              </div>`).join("")}</div>
+          </div>
+        </div>
+        <div class="eixo-x"><span></span><div>${ABREV_MES.map((m) => `<span>${m}</span>`).join("")}</div></div>
+        <div class="legenda"><span><i style="background:var(--coral)"></i>Gastos</span><span><i style="background:#1C6A4B"></i>Guardado</span></div>
       </section>
 
-      <section class="cartao" style="overflow-x:auto">
-        <table class="tabela">
-          <thead><tr><th>R$</th><th>Entradas</th><th>Gastos</th><th>Guardado</th><th>Sobra</th></tr></thead>
-          <tbody>
-            ${meses.map((m, i) => `<tr class="clicavel" data-mes="${i + 1}">
-              <td>${ABREV_MES[i]}</td><td>${curto(m.receita)}</td><td>${curto(m.gastos)}</td>
-              <td>${curto(m.guardado)}</td><td class="${m.sobra < 0 ? "neg" : ""}">${curto(m.sobra)}</td></tr>`).join("")}
-            <tr class="total"><td>Total</td><td>${curto(ano.receita)}</td><td>${curto(ano.gastos)}</td>
-              <td>${curto(ano.guardado)}</td><td class="${ano.sobra < 0 ? "neg" : ""}">${curto(ano.sobra)}</td></tr>
-          </tbody>
-        </table>
-        <p class="nota">Valores em reais, sem centavos. Toque num mês para abrir.</p>
-      </section>
-
-      <section class="cartao">
-        <h2>Despesas fixas no ano <small>${brl(ano.fixa)}</small></h2>
-        ${fixasOrd.length ? `<ul class="lista">${fixasOrd.map(([n, v]) =>
-          `<li><span class="desc">${esc(n)}</span><span class="val">${brl(v)}</span></li>`).join("")}</ul>`
-          : `<p class="vazio">Nenhuma.</p>`}
-        <p class="nota">Gastos variáveis no ano: ${brl(ano.variavel)}</p>
+      <section class="ano-baixo">
+        <div class="cartao tabela-cartao"><div class="tabela-rolagem">
+          <table class="tabela">
+            <thead><tr><th>Mês</th><th>Entradas</th><th>Gastos</th><th>Guardado</th><th>Sobra</th></tr></thead>
+            <tbody>
+              ${meses.map((m, i) => `<tr class="clicavel" data-mes="${i + 1}">
+                <td>${ABREV_MES[i]}</td><td>${brl(m.receita)}</td><td>${brl(m.gastos)}</td>
+                <td>${brl(m.guardado)}</td><td class="${m.sobra < 0 ? "neg" : ""}">${brl(m.sobra)}</td></tr>`).join("")}
+              <tr class="total"><td>Total</td><td>${brl(ano.receita)}</td><td>${brl(ano.gastos)}</td>
+                <td>${brl(ano.guardado)}</td><td class="${ano.sobra < 0 ? "neg" : ""}">${brl(ano.sobra)}</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+        <div class="cartao cartao-faixa">
+          <div class="faixa">${ic("calendar")}Despesas fixas no ano</div>
+          <div class="faixa-corpo">
+            ${fixasOrd.length ? fixasOrd.map(([n, v]) =>
+              `<div class="linha-item">${ic(iconeDe(n, "fixa"))}<span class="nome">${esc(n)}</span><b>${brl(v)}</b></div>`).join("")
+              : `<p class="vazio">Nenhuma.</p>`}
+            <p class="nota">Gastos variáveis no ano: <b>${brl(ano.variavel)}</b> · Total fixas: <b>${brl(ano.fixa)}</b></p>
+          </div>
+        </div>
       </section>`;
 
-    document.querySelectorAll("tr[data-mes]").forEach((tr) => (tr.onclick = () => { st.mes = Number(tr.dataset.mes); abrir("mes"); }));
+    document.querySelectorAll("[data-mes]").forEach((el) => (el.onclick = () => { st.mes = Number(el.dataset.mes); abrir("mes"); }));
   }
 
   // ---------------- Ajustes ----------------
   function telaAjustes() {
     const ativas = st.fixas.filter((f) => f.ativo).sort((a, b) => a.ordem - b.ordem);
     const arquivadas = st.fixas.filter((f) => !f.ativo);
-    $app.innerHTML = `
+    $app.innerHTML = `<div class="ajustes">
       <section class="cartao">
-        <h2>Despesas fixas</h2>
+        <h2 class="cartao-titulo">${ic("calendar")}Despesas fixas</h2>
         <div id="cfgFixas">
-          ${ativas.map((f, i) => `
-            <div class="cfg-fixa" data-id="${f.id}">
+          ${ativas.map((f) => `
+            <div class="cfg-linha" data-id="${f.id}">
+              <span class="grip" title="Arraste para reordenar">${ic("grip-vertical")}</span>
+              ${ic(iconeDe(f.nome, "fixa"))}
               <input class="cfg-nome" value="${esc(f.nome)}" maxlength="40" aria-label="Nome">
-              <input class="cfg-padrao" value="${num2(f.valor_padrao)}" inputmode="decimal" placeholder="Padrão" aria-label="Valor padrão">
-              <div class="acoes">
-                <button class="cima" title="Subir" ${i === 0 ? "disabled" : ""}>↑</button>
-                <button class="baixo" title="Descer" ${i === ativas.length - 1 ? "disabled" : ""}>↓</button>
-                <button class="x" title="Excluir">✕</button>
-              </div>
+              <input class="cfg-padrao" value="${f.valor_padrao !== null ? brl(f.valor_padrao) : ""}" placeholder="—" inputmode="decimal" aria-label="Valor padrão">
+              <button class="lixo" title="Excluir">${ic("trash-2")}</button>
             </div>`).join("")}
         </div>
-        <form class="nova-fixa" id="formNovaFixa">
-          <input name="nome" placeholder="Nova despesa fixa" required maxlength="40">
+        <form class="nova-fixa" id="formNovaFixa" hidden>
+          <input name="nome" placeholder="Nome da despesa" required maxlength="40">
           <input name="padrao" placeholder="Padrão" inputmode="decimal">
-          <button class="primario" type="submit">+</button>
+          <button class="btn btn-primario" type="submit">Salvar</button>
         </form>
-        <p class="nota">“Padrão” é opcional: é o valor usado no botão “Preencher” do mês. Ao excluir, os meses antigos continuam com o valor que já tinham.</p>
-        ${arquivadas.length ? `<p class="nota">Excluídas: ${arquivadas.map((f) => `<button class="link" data-reativar="${f.id}">${esc(f.nome)} (restaurar)</button>`).join(" · ")}</p>` : ""}
+        <button class="btn btn-nova" id="btnNovaFixa">${ic("plus")}Nova despesa fixa</button>
+        <p class="nota">Toque no nome ou no valor para editar. O valor é o padrão usado em “Preencher” no mês. Ao excluir, os meses antigos continuam com o que já tinham.</p>
+        ${arquivadas.length ? `<p class="nota">Excluídas: ${arquivadas.map((f) => `<button class="link" style="padding:0" data-reativar="${f.id}">${esc(f.nome)} (restaurar)</button>`).join(" · ")}</p>` : ""}
       </section>
 
-      <section class="cartao">
-        <h2>Importar a planilha antiga</h2>
-        <p class="nota" style="margin-top:0">Escolha o arquivo <b>Despesas_Anuais.xlsx</b>. Os meses que já têm lançamentos no app são pulados, então pode importar sem medo de duplicar.</p>
-        <input type="file" id="arqPlanilha" accept=".xlsx,.xls" style="margin-top:8px">
-        <div id="resImport" class="importar-res"></div>
-      </section>
+      <button class="opcao" id="btnImportar"><span class="bolha">${ic("file-spreadsheet")}</span>
+        <span class="txt"><b>Importar planilha</b><small>Selecionar arquivo .xlsx</small></span>${ic("chevron-right")}</button>
+      <div id="resImport" class="importar-res"></div>
+      <button class="opcao" id="btnExportar"><span class="bolha">${ic("cloud-download")}</span>
+        <span class="txt"><b>Backup</b><small>Baixar tudo em Excel</small></span>${ic("chevron-right")}</button>
+      <button class="opcao" id="btnConta"><span class="bolha">${ic("user")}</span>
+        <span class="txt"><b>Conta</b><small>${esc(st.user.email)}</small></span>${ic("chevron-right")}</button>
+      <button class="opcao sair" id="btnSair"><span class="bolha">${ic("log-out")}</span>
+        <span class="txt"><b>Sair</b></span>${ic("chevron-right")}</button>
+    </div>`;
 
-      <section class="cartao">
-        <h2>Backup</h2>
-        <p class="nota" style="margin-top:0">O plano gratuito do Supabase não faz backup automático. Baixe uma cópia de vez em quando.</p>
-        <button class="secundario" id="btnExportar" style="margin-top:8px">Baixar tudo em Excel</button>
-      </section>
-
-      <section class="cartao">
-        <h2>Conta</h2>
-        <p class="nota" style="margin-top:0">Conectado como ${esc(st.user.email)}</p>
-        <button class="perigo" id="btnSair" style="margin-top:8px">Sair</button>
-      </section>`;
-
-    // Editar nome / padrão
-    document.querySelectorAll(".cfg-fixa").forEach((linha) => {
+    document.querySelectorAll(".cfg-linha").forEach((linha) => {
       const id = linha.dataset.id;
       const f = st.fixas.find((x) => x.id === id);
-      linha.querySelector(".cfg-nome").onchange = async (e) => {
-        const nome = e.target.value.trim();
-        if (!nome) { e.target.value = f.nome; return; }
+      const nomeInp = linha.querySelector(".cfg-nome"), padInp = linha.querySelector(".cfg-padrao");
+      nomeInp.onchange = async () => {
+        const nome = nomeInp.value.trim();
+        if (!nome) { nomeInp.value = f.nome; return; }
         await atualizarFixa(id, { nome }, "Nome salvo ✓");
       };
-      linha.querySelector(".cfg-padrao").onchange = async (e) => {
-        const v = lerValor(e.target.value);
-        if (Number.isNaN(v)) { aviso("Valor inválido", true); e.target.value = num2(f.valor_padrao); return; }
-        await atualizarFixa(id, { valor_padrao: v }, "Padrão salvo ✓");
+      padInp.onfocus = () => { padInp.value = f.valor_padrao !== null ? num2(f.valor_padrao) : ""; padInp.select(); };
+      padInp.onblur = async () => {
+        const v = lerValor(padInp.value);
+        if (Number.isNaN(v)) { aviso("Valor inválido", true); padInp.value = f.valor_padrao !== null ? brl(f.valor_padrao) : ""; return; }
+        if (v === (f.valor_padrao !== null ? Number(f.valor_padrao) : null)) { padInp.value = v !== null ? brl(v) : ""; return; }
+        await atualizarFixa(id, { valor_padrao: v }, "Valor salvo ✓");
       };
-      linha.querySelector(".cima").onclick = () => moverFixa(id, -1);
-      linha.querySelector(".baixo").onclick = () => moverFixa(id, 1);
-      linha.querySelector(".x").onclick = async () => {
+      [nomeInp, padInp].forEach((i) => (i.onkeydown = (e) => { if (e.key === "Enter") i.blur(); }));
+      linha.querySelector(".lixo").onclick = async () => {
         if (!confirm(`Excluir "${f.nome}" das despesas fixas?\nOs meses antigos continuam com os valores já lançados.`)) return;
         await atualizarFixa(id, { ativo: false }, "Excluída");
       };
+      ativarArraste(linha);
     });
     document.querySelectorAll("[data-reativar]").forEach((b) => (b.onclick = () =>
       atualizarFixa(b.dataset.reativar, { ativo: true, ordem: ativas.length }, "Restaurada ✓")));
 
-    document.getElementById("formNovaFixa").onsubmit = async (ev) => {
+    const formNova = document.getElementById("formNovaFixa");
+    document.getElementById("btnNovaFixa").onclick = () => { formNova.hidden = !formNova.hidden; if (!formNova.hidden) formNova.nome.focus(); };
+    formNova.onsubmit = async (ev) => {
       ev.preventDefault();
-      const f = ev.target;
-      const padrao = lerValor(f.padrao.value);
+      const padrao = lerValor(formNova.padrao.value);
       if (Number.isNaN(padrao)) { aviso("Valor padrão inválido", true); return; }
       try {
-        checar(await sb.from("despesas_fixas").insert({ nome: f.nome.value.trim(), valor_padrao: padrao, ordem: ativas.length }), "criar");
+        checar(await sb.from("despesas_fixas").insert({ nome: formNova.nome.value.trim(), valor_padrao: padrao, ordem: ativas.length }), "criar");
         aviso("Despesa fixa criada ✓");
         await carregarFixas(); telaAjustes();
       } catch (e) { /* aviso já mostrado */ }
     };
 
-    document.getElementById("arqPlanilha").onchange = (e) => e.target.files[0] && prepararImportacao(e.target.files[0]);
+    const arq = document.getElementById("arqPlanilha");
+    document.getElementById("btnImportar").onclick = () => { arq.value = ""; arq.click(); };
+    arq.onchange = () => arq.files[0] && prepararImportacao(arq.files[0]);
     document.getElementById("btnExportar").onclick = exportar;
+    document.getElementById("btnConta").onclick = () => aviso(`Conectado como ${st.user.email}`);
     document.getElementById("btnSair").onclick = () => sb.auth.signOut();
+  }
+
+  // Arrastar pela "alça" para reordenar (mouse e toque)
+  function ativarArraste(linha) {
+    const alca = linha.querySelector(".grip");
+    alca.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      const lista = linha.parentElement;
+      const y0 = e.clientY;
+      linha.classList.add("arrastando");
+      alca.setPointerCapture(e.pointerId);
+      const mover = (ev) => {
+        linha.style.transform = `translateY(${ev.clientY - y0}px)`;
+        const irmaos = [...lista.children].filter((x) => x !== linha);
+        const meio = ev.clientY;
+        let antesDe = null;
+        for (const s of irmaos) { const r = s.getBoundingClientRect(); if (meio < r.top + r.height / 2) { antesDe = s; break; } }
+        linha.dataset.alvo = antesDe ? antesDe.dataset.id : "";
+      };
+      const soltar = async () => {
+        alca.removeEventListener("pointermove", mover);
+        alca.removeEventListener("pointerup", soltar);
+        alca.removeEventListener("pointercancel", soltar);
+        linha.classList.remove("arrastando"); linha.style.transform = "";
+        if (linha.dataset.alvo === undefined) return;
+        const alvo = linha.dataset.alvo; delete linha.dataset.alvo;
+        const ids = [...lista.children].map((x) => x.dataset.id).filter((x) => x !== linha.dataset.id);
+        const pos = alvo ? ids.indexOf(alvo) : ids.length;
+        ids.splice(pos, 0, linha.dataset.id);
+        const antes = st.fixas.filter((f) => f.ativo).sort((a, b) => a.ordem - b.ordem).map((f) => f.id);
+        if (ids.join() === antes.join()) return;
+        try {
+          await Promise.all(ids.map((id, k) => sb.from("despesas_fixas").update({ ordem: k }).eq("id", id).then((r) => checar(r, "ordenar"))));
+          await carregarFixas(); telaAjustes(); aviso("Ordem salva ✓");
+        } catch (err) { /* aviso já mostrado */ }
+      };
+      alca.addEventListener("pointermove", mover);
+      alca.addEventListener("pointerup", soltar);
+      alca.addEventListener("pointercancel", soltar);
+    });
   }
 
   async function atualizarFixa(id, campos, msg) {
     try {
       checar(await sb.from("despesas_fixas").update(campos).eq("id", id), "salvar");
-      if ("nome" in campos) // mantém a descrição dos lançamentos igual ao novo nome
+      if ("nome" in campos)
         checar(await sb.from("lancamentos").update({ descricao: campos.nome }).eq("fixa_id", id), "renomear lançamentos");
       aviso(msg);
-      await carregarFixas(); telaAjustes();
-    } catch (e) { /* aviso já mostrado */ }
-  }
-
-  async function moverFixa(id, dir) {
-    const ativas = st.fixas.filter((f) => f.ativo).sort((a, b) => a.ordem - b.ordem);
-    const i = ativas.findIndex((f) => f.id === id), j = i + dir;
-    if (j < 0 || j >= ativas.length) return;
-    [ativas[i], ativas[j]] = [ativas[j], ativas[i]];
-    try {
-      await Promise.all(ativas.map((f, k) => sb.from("despesas_fixas").update({ ordem: k }).eq("id", f.id).then((r) => checar(r, "ordenar"))));
       await carregarFixas(); telaAjustes();
     } catch (e) { /* aviso já mostrado */ }
   }
@@ -553,20 +732,21 @@
     const mesesNovos = new Set(novos.map((l) => l.data.slice(0, 7)));
     const mesesPulados = new Set(lido.lancamentos.map((l) => l.data.slice(0, 7)).filter((m) => existentes.has(m)));
 
-    res.innerHTML = `
-      <p><b>${novos.length}</b> lançamentos em <b>${mesesNovos.size}</b> meses prontos para importar.</p>
+    res.innerHTML = `<div class="cartao" style="margin-top:12px">
+      <p style="margin-top:0"><b>${novos.length}</b> lançamentos em <b>${mesesNovos.size}</b> meses prontos para importar.</p>
       ${mesesPulados.size ? `<p class="nota">${mesesPulados.size} mês(es) já existem no app e serão pulados.</p>` : ""}
       ${lido.avisos.length ? `<ul class="nota">${lido.avisos.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
       ${extras.length ? `<label class="check"><input type="checkbox" id="chkExtras">
         Importar também esses ganhos extras (o “sobra” desses meses vai ficar diferente da planilha)</label>` : ""}
-      <button class="primario" id="btnConfirmaImport" ${novos.length ? "" : "disabled"}>Importar</button>`;
+      <button class="btn btn-primario" id="btnConfirmaImport" ${novos.length ? "" : "disabled"}>Importar</button>
+      <p class="nota" id="progImport"></p></div>`;
 
     document.getElementById("btnConfirmaImport").onclick = async (ev) => {
       ev.target.disabled = true;
       const lista = novos.concat(document.getElementById("chkExtras")?.checked ? extras : []);
       try {
-        await gravarImportacao(lista, (msg) => (res.querySelector("p").textContent = msg));
-        res.innerHTML = `<p>✓ Importação concluída: ${lista.length} lançamentos.</p>`;
+        await gravarImportacao(lista, (msg) => (document.getElementById("progImport").textContent = msg));
+        res.innerHTML = `<div class="cartao" style="margin-top:12px">✓ Importação concluída: ${lista.length} lançamentos.</div>`;
         aviso("Planilha importada ✓");
         await carregarFixas();
       } catch (e) { res.insertAdjacentHTML("beforeend", `<p class="erro">Parou no meio: ${esc(e.message)}. Rode de novo que ele continua dos meses que faltaram.</p>`); }
@@ -574,7 +754,6 @@
   }
 
   async function gravarImportacao(lista, progresso) {
-    // Garante uma despesa fixa para cada nome usado na planilha
     const chave = (s) => Importador.norm(s);
     const mapa = new Map(st.fixas.map((f) => [chave(f.nome), f.id]));
     const faltam = [...new Set(lista.filter((l) => l.fixaNome && !mapa.has(chave(l.fixaNome))).map((l) => l.fixaNome))];
@@ -583,7 +762,6 @@
       checar(r, "criar despesas fixas");
       r.data.forEach((f) => mapa.set(chave(f.nome), f.id));
     }
-    // Grava mês a mês (se cair a internet, um mês nunca fica pela metade... quase: cada lote é 1 mês)
     const porMes = {};
     for (const l of lista) (porMes[l.data.slice(0, 7)] ||= []).push(l);
     const meses = Object.keys(porMes).sort();
@@ -627,7 +805,7 @@
   sb.auth.onAuthStateChange((evento, sessao) => {
     const user = sessao?.user || null;
     if (evento === "SIGNED_OUT" || !user) { st.user = null; telaLogin(); return; }
-    if (!st.user || st.user.id !== user.id) setTimeout(() => entrar(user), 0); // fora do callback do supabase
+    if (!st.user || st.user.id !== user.id) setTimeout(() => entrar(user), 0);
   });
 
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

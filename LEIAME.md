@@ -52,10 +52,7 @@ A chave pública pode ficar visível no GitHub. O que protege seus dados é o lo
 
 O plano gratuito pausa o projeto depois de cerca de 1 semana sem uso. Antes disso, manda um e-mail de aviso, e dá para reativar no painel. Se você lança gastos toda semana, isso não acontece. Para garantir mesmo assim:
 
-1. No GitHub, vá em **Settings → Secrets and variables → Actions → New repository secret** e crie:
-   - `SUPABASE_URL` com a Project URL
-   - `SUPABASE_KEY` com a mesma chave do `config.js`
-2. Em **Actions → Manter Supabase ativo → Run workflow**, rode uma vez para testar. Deve terminar com ✓ verde.
+O workflow `.github/workflows/manter-ativo.yml` lê a URL e a chave pública direto do `config.js`, então não precisa cadastrar secrets. Para testar, vá em **Actions → Manter Supabase ativo → Run workflow**. Deve terminar com ✓ verde.
 
 O workflow faz uma consulta simples a cada 2 dias. O GitHub desliga agendamentos de repositórios públicos que ficam 60 dias sem nenhum commit. Se chegar um e-mail avisando disso, é só reativar em Actions.
 
