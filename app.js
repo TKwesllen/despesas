@@ -32,7 +32,30 @@
 
   // Ícone pela descrição (sem acento, minúsculo)
   const REGRAS_ICONE = [
-    [/\b(dizimo|oferta|igreja)/, "heart"],
+    [/\b(imprestimo|emprestimo|parcela emprest)/, "banknote"],
+    [/\b(dizimo|oferta|igreja|doacao|donate|donates|dizimo comiss)/, "heart"],
+    [/\b(amigo oculto|migo ocult|dia (das )?mulheres|dia dos pais|dia das maes)/, "gift"],
+    [/\b(passeio|saida|parque|cosplay|show|viagem|ingresso|balada|festa)\b/, "film"],
+    [/\b(coca|cocas|coquinha|refri|refrigerante|guarana|monster|sprite|smooth|milk|suco|energetico|energet|cerveja|agua de coco)/, "cup-soda"],
+    [/\b(lache|laches|sslgados|empada|empadas|sand nat|sanduiche|peixero|peixe|porcao)/, "hamburger"],
+    [/\b(oggi|ogi)\b/, "ice-cream-cone"],
+    [/\b(ovo|ovos|panetone|oanetones|chiquin|churros|bis|crunch|danone|danones|leite ferm|eggy|biscoit|barrinha|barrinhas|dadin|pacoq|bombom|brigadeiro)\b/, "cake"],
+    [/\b(biscoit|panetone|oanetone|brigadeiro|bombom)/, "cake"],
+    [/\b(morango|morangos|fruta|verdura|hortifruti|emrcearia)/, "shopping-cart"],
+    [/\b(pres|presen|presente)\b/, "gift"],
+    [/\b(shoppi|carteira)\b/, "shopping-bag"],
+    [/\b(mp cart|mp cartao)\b/, "credit-card"],
+    [/\b(gatorade)\b/, "cup-soda"],
+    [/\b(jogo|game|games|game pass|table top|ride|hotweels|hot wheels|carrinho|carrin|brinquedo|controle|steam|playstation|xbox)\b/, "gamepad-2"],
+    [/\b(pelicula|fonte|alexa|lampada|lamp|filtro linha|adaptador|adap|supressor|suporte|mic|microfone|kit vonix|ventilador|tv|fone|cabo|carregador|capinha)\b/, "plug"],
+    [/\b(faxineira|diarista|gas)\b/, "house"],
+    [/\b(facul|inscricao)/, "graduation-cap"],
+    [/\b(restau|lanchonete)/, "utensils"],
+    [/\b(capsula|capsulas)\b/, "coffee"],
+    [/\b(gasilina|oleo)\b/, "fuel"],
+    [/\b(luva|luvas|cinto|cintos|bone)\b/, "shirt"],
+    [/\b(embalagem|embalagens|copo|canudo|garrafa)\b/, "shopping-bag"],
+    [/\b(ir|imposto|taxa|multa|iptu)\b/, "receipt"],
     [/\b(cartao|credito|nubank|fatura)/, "credit-card"],
     [/\b(academia|whey|suplement|crossfit)/, "dumbbell"],
     [/\b(moto|capacete)/, "motorbike"],
@@ -74,6 +97,8 @@
     "graduation-cap": "Estudos", wifi: "Internet", zap: "Luz", droplet: "Água", shirt: "Roupas", baby: "Bebê",
     dog: "Pet", sparkles: "Cuidados pessoais", house: "Casa", scissors: "Cabelo", smartphone: "Celular",
     "credit-card": "Cartão", heart: "Dízimo e doações", dumbbell: "Academia", tag: "Outros",
+    banknote: "Empréstimos", "cup-soda": "Bebidas", "gamepad-2": "Jogos e brinquedos", plug: "Eletrônicos",
+    receipt: "Impostos e taxas",
   };
   function iconeDe(texto, tipo) {
     const n = Importador.norm(texto);
