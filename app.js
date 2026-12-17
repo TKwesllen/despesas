@@ -1081,5 +1081,14 @@
     if (!st.user || st.user.id !== user.id) setTimeout(() => entrar(user), 0);
   });
 
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  // Service worker: procura versão nova ao abrir; quando uma nova assume, recarrega uma vez
+  if ("serviceWorker" in navigator) {
+    const tinhaControle = !!navigator.serviceWorker.controller;
+    let recarregou = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!tinhaControle || recarregou) return;
+      recarregou = true; location.reload();
+    });
+    navigator.serviceWorker.register("sw.js").then((r) => r.update()).catch(() => {});
+  }
 })();
