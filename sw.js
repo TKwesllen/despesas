@@ -1,6 +1,6 @@
 // Service worker simples: permite instalar como app e abre a tela mesmo sem internet.
 // Sempre tenta a versão mais nova primeiro (rede), e só usa o cache se estiver offline.
-const CACHE = "despesas-v3";
+const CACHE = "despesas-v4";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));

@@ -12,6 +12,7 @@
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <script src="tema.js"></script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body class="deslogado">
@@ -24,6 +25,7 @@
       <nav class="menu">
         <button data-aba="mes"><i data-ic="calendar"></i>Mês</button>
         <button data-aba="ano"><i data-ic="chart-no-axes-column"></i>Ano</button>
+        <button data-aba="busca"><i data-ic="search"></i>Buscar</button>
         <button data-aba="ajustes"><i data-ic="settings"></i>Ajustes</button>
       </nav>
       <div class="sidebar-rodape" id="usuarioSidebar"></div>
@@ -48,6 +50,7 @@
   <nav id="abas" class="abas">
     <button data-aba="mes"><i data-ic="calendar"></i>Mês</button>
     <button data-aba="ano"><i data-ic="chart-no-axes-column"></i>Ano</button>
+    <button data-aba="busca"><i data-ic="search"></i>Buscar</button>
     <button data-aba="ajustes"><i data-ic="settings"></i>Ajustes</button>
   </nav>
 
@@ -78,6 +81,7 @@
       <button type="submit" class="btn btn-primario">Salvar</button>
       <button type="button" id="btnCancelarLanc" class="btn btn-claro">Cancelar</button>
       <button type="button" id="btnExcluirLanc" class="btn btn-perigo"><i data-ic="trash-2"></i>Excluir</button>
+      <button type="button" id="btnExcluirGrupo" class="btn btn-perigo" hidden><i data-ic="layers"></i>Excluir todas as parcelas</button>
     </form>
   </dialog>
 

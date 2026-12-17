@@ -27,8 +27,11 @@ create table if not exists public.lancamentos (
   descricao  text not null check (length(trim(descricao)) > 0),
   valor      numeric(12,2) not null check (valor >= 0),
   fixa_id    uuid references public.despesas_fixas(id) on delete set null,
+  grupo      uuid,  -- liga as parcelas de uma mesma compra parcelada
   criado_em  timestamptz not null default now()
 );
+alter table public.lancamentos add column if not exists grupo uuid;
+create index if not exists lancamentos_grupo_idx on public.lancamentos (grupo) where grupo is not null;
 
 create index if not exists lancamentos_user_data_idx on public.lancamentos (user_id, data);
 create index if not exists despesas_fixas_user_idx   on public.despesas_fixas (user_id);

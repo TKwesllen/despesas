@@ -67,10 +67,43 @@
     [/\b(aposent|reserva|guardad|investi)/, "piggy-bank"],
   ];
   const PADRAO_TIPO = { variavel: "tag", receita: "banknote", guardado: "piggy-bank", fixa: "receipt" };
+  const NOME_CATEGORIA = {
+    hamburger: "Lanches", utensils: "Refeições", coffee: "Padaria e café", cake: "Doces", "ice-cream-cone": "Sorvetes",
+    soup: "Açaí", pizza: "Pizza", "shopping-cart": "Mercado", "shopping-bag": "Compras", gift: "Presentes",
+    pill: "Farmácia", stethoscope: "Saúde", fuel: "Combustível", car: "Carro", motorbike: "Moto", film: "Lazer",
+    "graduation-cap": "Estudos", wifi: "Internet", zap: "Luz", droplet: "Água", shirt: "Roupas", baby: "Bebê",
+    dog: "Pet", sparkles: "Cuidados pessoais", house: "Casa", scissors: "Cabelo", smartphone: "Celular",
+    "credit-card": "Cartão", heart: "Dízimo e doações", dumbbell: "Academia", tag: "Outros",
+  };
   function iconeDe(texto, tipo) {
     const n = Importador.norm(texto);
     for (const [re, nome] of REGRAS_ICONE) if (re.test(n)) return nome;
     return PADRAO_TIPO[tipo] || "tag";
+  }
+
+  // Agrupa gastos variáveis por categoria (pelo ícone que a descrição recebe)
+  function cartaoCategorias(titulo, variaveis) {
+    const tot = {};
+    for (const l of variaveis) {
+      const icone = iconeDe(l.descricao.replace(/\s*\(\d+\/\d+\)$/, ""), "variavel");
+      const nome = NOME_CATEGORIA[icone] || "Outros";
+      (tot[nome] ||= { nome, icone, valor: 0 }).valor += Number(l.valor);
+    }
+    let lista = Object.values(tot).sort((a, b) => b.valor - a.valor);
+    if (lista.length > 7) {
+      const resto = lista.slice(6);
+      lista = lista.slice(0, 6).concat([{ nome: "Demais", icone: "tag", valor: resto.reduce((s, x) => s + x.valor, 0) }]);
+    }
+    const total = lista.reduce((s, x) => s + x.valor, 0);
+    const max = Math.max(1, ...lista.map((x) => x.valor));
+    return `<section class="cartao categorias">
+      <h2 class="cartao-titulo">${ic("chart-no-axes-column")}${titulo}<span class="total">${brl(total)}</span></h2>
+      ${lista.length ? lista.map((c) => `<div class="cat-linha">${ic(c.icone)}
+          <span class="cat-nome">${esc(c.nome)}</span>
+          <span class="cat-barra"><div style="width:${(c.valor / max) * 100}%"></div></span>
+          <span class="cat-valor">${brl(c.valor)}<small>${Math.round((c.valor / total) * 100)}%</small></span></div>`).join("")
+        : `<p class="vazio">Nenhum gasto variável ainda.</p>`}
+    </section>`;
   }
 
   // ---------------- Supabase ----------------
@@ -95,6 +128,9 @@
     lancs: [],
     tipoRapido: "variavel",
     popAno: hoje.getFullYear(),
+    prev: null,          // totais do mês anterior (comparação)
+    todos: null,         // cache de todos os lançamentos (busca)
+    busca: { texto: "", ano: "", tipo: "" },
   };
 
   // ---------------- Utilitários ----------------
@@ -146,6 +182,11 @@
       .order("data", { ascending: false }).order("criado_em", { ascending: false });
     checar(r, "carregar o mês");
     st.lancs = r.data;
+    const aAnt = st.mes === 1 ? st.ano - 1 : st.ano, mAnt = st.mes === 1 ? 12 : st.mes - 1;
+    const rp = await sb.from("lancamentos").select("tipo, valor").gte("data", inicioMes(aAnt, mAnt)).lt("data", inicioMes(st.ano, st.mes));
+    checar(rp, "carregar o mês anterior");
+    st.prev = rp.data.length ? { ...totaisDe(rp.data), nome: ABREV_MES[mAnt - 1].toLowerCase() } : null;
+    st.todos = null; // dados mudaram: a busca recarrega
   }
 
   async function buscarTudo(colunas, de, ate) {
@@ -176,8 +217,8 @@
     document.body.classList.toggle("deslogado", !st.user);
     document.body.classList.toggle("aba-ajustes", st.aba === "ajustes");
     document.getElementById("titulo").textContent =
-      st.aba === "mes" ? "Visão mensal" : st.aba === "ano" ? "Visão anual" : "Ajustes";
-    document.getElementById("periodoWrap").hidden = st.aba === "ajustes";
+      st.aba === "mes" ? "Visão mensal" : st.aba === "ano" ? "Visão anual" : st.aba === "busca" ? "Buscar lançamentos" : "Ajustes";
+    document.getElementById("periodoWrap").hidden = st.aba === "ajustes" || st.aba === "busca";
     document.getElementById("rotuloPeriodo").textContent = st.aba === "ano" ? String(st.ano) : `${NOMES_MES[st.mes - 1]} ${st.ano}`;
     document.querySelectorAll("[data-aba]").forEach((b) => b.classList.toggle("ativa", b.dataset.aba === st.aba));
     document.getElementById("usuarioSidebar").textContent = st.user ? st.user.email : "";
@@ -189,8 +230,9 @@
     st.aba = aba;
     atualizarTopo();
     try {
-      if (aba === "mes") { await carregarMes(); telaMes(); }
+      if (aba === "mes") { await carregarMes(); await autoPreencherFixas(); telaMes(); }
       else if (aba === "ano") await telaAno();
+      else if (aba === "busca") await telaBusca();
       else telaAjustes();
     } catch (e) { /* aviso já mostrado */ }
     window.scrollTo(0, 0);
@@ -311,10 +353,10 @@
       </section>
 
       <section class="stats">
-        <div class="stat verde">${ic("arrow-down")}<div><small>Entradas</small><b>${brl(t.receita)}</b></div></div>
-        <div class="stat coral">${ic("credit-card")}<div><small>Despesas fixas</small><b>${brl(t.fixa)}</b></div></div>
-        <div class="stat coral">${ic("shopping-cart")}<div><small>Gastos variáveis</small><b>${brl(t.variavel)}</b></div></div>
-        <div class="stat verde">${ic("piggy-bank")}<div><small>Guardado</small><b>${brl(t.guardado)}</b></div></div>
+        <div class="stat verde">${ic("arrow-down")}<div><small>Entradas</small><b>${brl(t.receita)}</b>${delta(t, "receita", true)}</div></div>
+        <div class="stat coral">${ic("credit-card")}<div><small>Despesas fixas</small><b>${brl(t.fixa)}</b>${delta(t, "fixa", false)}</div></div>
+        <div class="stat coral">${ic("shopping-cart")}<div><small>Gastos variáveis</small><b>${brl(t.variavel)}</b>${delta(t, "variavel", false)}</div></div>
+        <div class="stat verde">${ic("piggy-bank")}<div><small>Guardado</small><b>${brl(t.guardado)}</b>${delta(t, "guardado", true)}</div></div>
       </section>
 
       <section class="cartao novo">
@@ -327,14 +369,19 @@
           </div>
           <div class="campos">
             <label class="c-desc">Descrição<input name="descricao" list="sugestoes" required maxlength="80"></label>
-            <label>Valor<input name="valor" inputmode="decimal" placeholder="R$ 0,00" required></label>
+            <label><span id="rotValor">Valor</span><input name="valor" inputmode="decimal" placeholder="R$ 0,00" required></label>
             <label>Data<input name="data" type="date" value="${iso(st.ano, st.mes, diaPadrao)}"
                    min="${inicioMes(st.ano, st.mes)}" max="${iso(st.ano, st.mes, diasNoMes(st.ano, st.mes))}" required></label>
+            <label class="c-parc">Parcelas<select name="parcelas">${Array.from({ length: 24 }, (_, i) =>
+              `<option value="${i + 1}">${i + 1}x</option>`).join("")}</select></label>
             <div class="c-btn"><button class="btn btn-primario" type="submit">Adicionar</button></div>
           </div>
           <datalist id="sugestoes">${descricoes.map((d) => `<option value="${esc(d)}">`).join("")}</datalist>
         </form>
+        <p class="nota" id="dicaParcelas" hidden></p>
       </section>
+
+      ${cartaoCategorias("Para onde foi o dinheiro", variaveis)}
 
       <div class="grade-2">
         <section class="cartao">
@@ -364,10 +411,26 @@
 
     const placeholders = { variavel: "Ex.: Farmácia", receita: "Ex.: Salário, comissão", guardado: "Ex.: Casa, aposentadoria" };
     const form = document.getElementById("formRapido");
+    const dicaParc = document.getElementById("dicaParcelas");
+    const atualizarParcelas = () => {
+      const n = st.tipoRapido === "variavel" ? Number(form.parcelas.value) : 1;
+      document.getElementById("rotValor").textContent = n > 1 ? "Valor da parcela" : "Valor";
+      const v = lerValor(form.valor.value);
+      dicaParc.hidden = n < 2;
+      if (n > 1) dicaParc.textContent = v ? `${n}x de ${brl(v)} = ${brl(v * n)}. Uma parcela por mês, a partir da data escolhida.`
+        : `Informe o valor de cada parcela. O app lança uma por mês, a partir da data escolhida.`;
+    };
     const marcarTipo = () => {
       document.querySelectorAll("#tiposRapido button").forEach((b) => b.classList.toggle("ativo", b.dataset.tipo === st.tipoRapido));
       form.descricao.placeholder = placeholders[st.tipoRapido];
+      const parc = form.querySelector(".c-parc");
+      parc.hidden = st.tipoRapido !== "variavel";
+      form.querySelector(".campos").classList.toggle("sem-parc", parc.hidden);
+      if (parc.hidden) form.parcelas.value = "1";
+      atualizarParcelas();
     };
+    form.parcelas.onchange = atualizarParcelas;
+    form.valor.oninput = atualizarParcelas;
     document.querySelectorAll("#tiposRapido button").forEach((b) =>
       (b.onclick = () => { st.tipoRapido = b.dataset.tipo; marcarTipo(); form.descricao.focus(); }));
     marcarTipo();
@@ -377,11 +440,20 @@
       const valor = lerValor(form.valor.value);
       if (!valor) { aviso("Valor inválido", true); form.valor.focus(); return; }
       const btn = form.querySelector("button[type=submit]"); btn.disabled = true;
+      const n = st.tipoRapido === "variavel" ? Number(form.parcelas.value) || 1 : 1;
+      const desc = form.descricao.value.trim();
+      let linhas;
+      if (n > 1) {
+        const grupo = crypto.randomUUID();
+        const [a0, m0, d0] = form.data.value.split("-").map(Number);
+        linhas = Array.from({ length: n }, (_, k) => {
+          const mt = m0 - 1 + k, a = a0 + Math.floor(mt / 12), m = (mt % 12) + 1;
+          return { tipo: "variavel", descricao: `${desc} (${k + 1}/${n})`, valor, data: iso(a, m, Math.min(d0, diasNoMes(a, m))), grupo };
+        });
+      } else linhas = [{ tipo: st.tipoRapido, descricao: desc, valor, data: form.data.value }];
       try {
-        checar(await sb.from("lancamentos").insert({
-          tipo: st.tipoRapido, descricao: form.descricao.value.trim(), valor, data: form.data.value,
-        }), "adicionar");
-        aviso("Adicionado ✓");
+        checar(await sb.from("lancamentos").insert(linhas), "adicionar");
+        aviso(n > 1 ? `${n} parcelas lançadas ✓` : "Adicionado ✓");
         const y = window.scrollY;
         await carregarMes(); telaMes(); window.scrollTo(0, y);
         document.querySelector("#formRapido [name=descricao]").focus({ preventScroll: true });
@@ -393,13 +465,22 @@
       inp.onblur = () => salvarFixaDoMes(inp);
       inp.onkeydown = (e) => { if (e.key === "Enter") inp.blur(); };
     });
-    document.getElementById("btnPreencher").onclick = preencherFixas;
+    document.getElementById("btnPreencher").onclick = () => preencherFixas(false);
     document.getElementById("btnEditarFixas").onclick = () => abrir("ajustes");
     document.querySelectorAll("[data-novo]").forEach((b) => (b.onclick = () => {
       st.tipoRapido = b.dataset.novo; marcarTipo();
       form.scrollIntoView({ behavior: "smooth", block: "center" }); form.descricao.focus({ preventScroll: true });
     }));
     document.querySelectorAll("[data-lanc]").forEach((li) => (li.onclick = () => editarLanc(li.dataset.lanc)));
+  }
+
+  // "▲ 18% vs nov" — subir gasto é ruim; subir entrada/guardado é bom
+  function delta(t, campo, subirEhBom) {
+    if (!st.prev || !st.prev[campo]) return "";
+    const p = st.prev[campo], d = (t[campo] - p) / p;
+    if (Math.abs(d) < 0.005) return `<em class="delta neutro">= ${st.prev.nome}</em>`;
+    const classe = (d > 0) === subirEhBom ? "bom" : "ruim";
+    return `<em class="delta ${classe}">${d > 0 ? "▲" : "▼"} ${Math.abs(Math.round(d * 100))}% vs ${st.prev.nome}</em>`;
   }
 
   function secaoLista(titulo, icone, itens, total, vazio, tipo) {
@@ -438,7 +519,17 @@
     } catch (e) { /* aviso já mostrado */ }
   }
 
-  async function preencherFixas() {
+  // Ao abrir o mês atual sem nenhuma fixa lançada, copia sozinho do mês anterior (uma vez por mês)
+  async function autoPreencherFixas() {
+    if (!ehMesAtual() || st.lancs.some((l) => l.tipo === "fixa")) return;
+    const chave = `fixasAuto:${st.user.id}:${st.ano}-${pad(st.mes)}`;
+    try { if (localStorage.getItem(chave)) return; localStorage.setItem(chave, "1"); } catch (e) { /* sem storage: segue */ }
+    const n = await preencherFixas(true);
+    if (n) { await carregarMes(); aviso(`Despesas fixas copiadas do mês anterior (${n}). Ajuste o que mudou.`); }
+  }
+
+  async function preencherFixas(silencioso) {
+    if (silencioso !== true) silencioso = false;
     try {
       const aAnt = st.mes === 1 ? st.ano - 1 : st.ano, mAnt = st.mes === 1 ? 12 : st.mes - 1;
       const r = await sb.from("lancamentos").select("fixa_id, valor").eq("tipo", "fixa")
@@ -450,20 +541,29 @@
         const valor = anterior.get(f.id) ?? (f.valor_padrao !== null ? Number(f.valor_padrao) : null);
         return valor ? { tipo: "fixa", fixa_id: f.id, descricao: f.nome, valor, data: inicioMes(st.ano, st.mes) } : null;
       }).filter(Boolean);
-      if (!novos.length) { aviso("Nada para preencher"); return; }
+      if (!novos.length) { if (!silencioso) aviso("Nada para preencher"); return 0; }
       checar(await sb.from("lancamentos").insert(novos), "preencher");
+      if (silencioso) return novos.length;
       aviso(`${novos.length} despesa(s) preenchida(s) ✓`);
       await carregarMes(); telaMes();
-    } catch (e) { /* aviso já mostrado */ }
+      return novos.length;
+    } catch (e) { return 0; }
   }
 
   // ---------------- Editar lançamento ----------------
   const dlg = document.getElementById("dlgEditar");
   const fEd = document.getElementById("formEditar");
   let editando = null;
+  async function recarregarTela() {
+    const y = window.scrollY;
+    if (st.aba === "busca") { st.todos = null; await telaBusca(true); }
+    else { await carregarMes(); telaMes(); }
+    window.scrollTo(0, y);
+  }
   function editarLanc(id) {
-    editando = st.lancs.find((l) => l.id === id);
+    editando = st.lancs.find((l) => l.id === id) || (st.todos || []).find((l) => l.id === id);
     if (!editando) return;
+    document.getElementById("btnExcluirGrupo").hidden = !editando.grupo;
     fEd.tipo.value = editando.tipo;
     fEd.descricao.value = editando.descricao;
     fEd.valor.value = num2(editando.valor);
@@ -485,7 +585,7 @@
         tipo: fEd.tipo.value, descricao: fEd.descricao.value.trim(), valor, data: fEd.data.value,
       }).eq("id", editando.id), "salvar");
       dlg.close(); aviso("Salvo ✓");
-      const y = window.scrollY; await carregarMes(); telaMes(); window.scrollTo(0, y);
+      await recarregarTela();
     } catch (e) { /* aviso já mostrado */ }
   };
   document.getElementById("btnExcluirLanc").onclick = async () => {
@@ -493,7 +593,16 @@
     try {
       checar(await sb.from("lancamentos").delete().eq("id", editando.id), "excluir");
       dlg.close(); aviso("Excluído");
-      const y = window.scrollY; await carregarMes(); telaMes(); window.scrollTo(0, y);
+      await recarregarTela();
+    } catch (e) { /* aviso já mostrado */ }
+  };
+  document.getElementById("btnExcluirGrupo").onclick = async () => {
+    const base = editando.descricao.replace(/\s*\(\d+\/\d+\)$/, "");
+    if (!confirm(`Excluir TODAS as parcelas de "${base}" (todos os meses)?`)) return;
+    try {
+      checar(await sb.from("lancamentos").delete().eq("grupo", editando.grupo), "excluir parcelas");
+      dlg.close(); aviso("Parcelas excluídas");
+      await recarregarTela();
     } catch (e) { /* aviso já mostrado */ }
   };
 
@@ -509,6 +618,7 @@
   async function telaAno() {
     $app.innerHTML = `<p class="carregando">Carregando ${st.ano}…</p>`;
     const lancs = await buscarTudo("data, tipo, valor, fixa_id, descricao", inicioMes(st.ano, 1), inicioMes(st.ano + 1, 1));
+    const variaveisAno = lancs.filter((l) => l.tipo === "variavel");
     const meses = Array.from({ length: 12 }, (_, i) => totaisDe(lancs.filter((l) => Number(l.data.slice(5, 7)) === i + 1)));
     const ano = totaisDe(lancs);
     const comDados = meses.filter((m) => m.receita || m.gastos || m.guardado).length;
@@ -550,7 +660,9 @@
         <div class="legenda"><span><i style="background:var(--coral)"></i>Gastos</span><span><i style="background:#1C6A4B"></i>Guardado</span></div>
       </section>
 
-      <section class="ano-baixo">
+      <div style="margin-top:18px">${cartaoCategorias(`Para onde foi o dinheiro em ${st.ano}`, variaveisAno)}</div>
+
+      <section class="ano-baixo" style="margin-top:0">
         <div class="cartao tabela-cartao"><div class="tabela-rolagem">
           <table class="tabela">
             <thead><tr><th>Mês</th><th>Entradas</th><th>Gastos</th><th>Guardado</th><th>Sobra</th></tr></thead>
@@ -575,6 +687,65 @@
       </section>`;
 
     document.querySelectorAll("[data-mes]").forEach((el) => (el.onclick = () => { st.mes = Number(el.dataset.mes); abrir("mes"); }));
+  }
+
+  // ---------------- Busca ----------------
+  async function telaBusca(manterFoco) {
+    if (!st.todos) {
+      if (!manterFoco) $app.innerHTML = `<p class="carregando">Carregando lançamentos…</p>`;
+      st.todos = (await buscarTudo("id, data, tipo, descricao, valor, fixa_id, grupo")).reverse();
+    }
+    const anos = [...new Set(st.todos.map((l) => l.data.slice(0, 4)))].sort().reverse();
+    const b = st.busca;
+    $app.innerHTML = `
+      <section class="cartao">
+        <div class="busca-filtros">
+          <label class="entrada bf-texto">${ic("search")}<input id="bTexto" placeholder="Ex.: açaí, gasolina, presente…" value="${esc(b.texto)}" autocomplete="off"></label>
+          <select id="bAno"><option value="">Todos os anos</option>${anos.map((a) => `<option ${a === b.ano ? "selected" : ""}>${a}</option>`).join("")}</select>
+          <select id="bTipo">
+            <option value="">Todos os tipos</option>
+            <option value="variavel" ${b.tipo === "variavel" ? "selected" : ""}>Gastos variáveis</option>
+            <option value="fixa" ${b.tipo === "fixa" ? "selected" : ""}>Despesas fixas</option>
+            <option value="receita" ${b.tipo === "receita" ? "selected" : ""}>Entradas</option>
+            <option value="guardado" ${b.tipo === "guardado" ? "selected" : ""}>Guardado</option>
+          </select>
+        </div>
+        <div id="bResultado"></div>
+      </section>`;
+    const tx = document.getElementById("bTexto");
+    let timer;
+    tx.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { b.texto = tx.value; desenharBusca(); }, 150); };
+    document.getElementById("bAno").onchange = (e) => { b.ano = e.target.value; desenharBusca(); };
+    document.getElementById("bTipo").onchange = (e) => { b.tipo = e.target.value; desenharBusca(); };
+    desenharBusca();
+    tx.focus(); tx.setSelectionRange(tx.value.length, tx.value.length);
+  }
+
+  function desenharBusca() {
+    const b = st.busca, termo = Importador.norm(b.texto);
+    const el = document.getElementById("bResultado");
+    if (!termo && !b.ano && !b.tipo) {
+      el.innerHTML = `<p class="nota">Digite parte da descrição ou escolha um ano/tipo. A busca ignora acentos: “acai” acha “Açaí”.</p>`;
+      return;
+    }
+    const achados = st.todos.filter((l) =>
+      (!termo || Importador.norm(l.descricao).includes(termo)) && (!b.ano || l.data.startsWith(b.ano)) && (!b.tipo || l.tipo === b.tipo));
+    const total = achados.reduce((s, l) => s + Number(l.valor), 0);
+    const porAno = {};
+    for (const l of achados) porAno[l.data.slice(0, 4)] = (porAno[l.data.slice(0, 4)] || 0) + Number(l.valor);
+    const mostrar = achados.slice(0, 300);
+    el.innerHTML = `
+      <div class="busca-resumo"><b>${achados.length} lançamento${achados.length === 1 ? "" : "s"} · ${brl(total)}</b>
+        ${Object.keys(porAno).length > 1 ? Object.keys(porAno).sort().reverse().map((a) => `<span class="chip">${a}: ${brl(porAno[a])}</span>`).join("") : ""}</div>
+      ${mostrar.map((l) => `
+        <div class="linha-item clicavel" data-lanc="${l.id}">${ic(iconeDe(l.descricao, l.tipo))}
+          <span class="nome">${esc(l.descricao)}<small>${l.data.slice(8, 10)}/${l.data.slice(5, 7)}/${l.data.slice(0, 4)} · ${
+            { fixa: "Fixa", variavel: "Gasto", receita: "Entrada", guardado: "Guardado" }[l.tipo]}</small></span>
+          <span class="pill-valor"><span>${brl(l.valor)}</span>${ic("pencil")}</span>
+        </div>`).join("")}
+      ${achados.length > 300 ? `<p class="nota">Mostrando os 300 mais recentes. Refine a busca para ver o resto.</p>` : ""}
+      ${!achados.length ? `<p class="vazio">Nada encontrado.</p>` : ""}`;
+    el.querySelectorAll("[data-lanc]").forEach((li) => (li.onclick = () => editarLanc(li.dataset.lanc)));
   }
 
   // ---------------- Ajustes ----------------
@@ -602,6 +773,15 @@
         <button class="btn btn-nova" id="btnNovaFixa">${ic("plus")}Nova despesa fixa</button>
         <p class="nota">Toque no nome ou no valor para editar. O valor é o padrão usado em “Preencher” no mês. Ao excluir, os meses antigos continuam com o que já tinham.</p>
         ${arquivadas.length ? `<p class="nota">Excluídas: ${arquivadas.map((f) => `<button class="link" style="padding:0" data-reativar="${f.id}">${esc(f.nome)} (restaurar)</button>`).join(" · ")}</p>` : ""}
+      </section>
+
+      <section class="cartao" style="margin-top:12px">
+        <h2 class="cartao-titulo">${ic("sun")}Aparência</h2>
+        <div class="tema-op" id="temaOp">
+          <button data-tema="auto">${ic("monitor")}Automático</button>
+          <button data-tema="claro">${ic("sun")}Claro</button>
+          <button data-tema="escuro">${ic("moon")}Escuro</button>
+        </div>
       </section>
 
       <button class="opcao" id="btnImportar"><span class="bolha">${ic("file-spreadsheet")}</span>
@@ -668,6 +848,15 @@
     document.getElementById("btnExportar").onclick = exportar;
     document.getElementById("btnConta").onclick = () => aviso(`Conectado como ${st.user.email}`);
     carregarAnosParaExcluir();
+    const temaAtual = () => { try { return localStorage.getItem("tema") || "auto"; } catch (e) { return "auto"; } };
+    const marcarTema = () => document.querySelectorAll("#temaOp button").forEach((b) => b.classList.toggle("ativo", b.dataset.tema === temaAtual()));
+    document.querySelectorAll("#temaOp button").forEach((b) => (b.onclick = () => {
+      const t = b.dataset.tema;
+      try { t === "auto" ? localStorage.removeItem("tema") : localStorage.setItem("tema", t); } catch (e) { /* ignora */ }
+      if (t === "auto") delete document.documentElement.dataset.tema; else document.documentElement.dataset.tema = t;
+      marcarTema();
+    }));
+    marcarTema();
     document.getElementById("btnSair").onclick = () => sb.auth.signOut();
   }
 
