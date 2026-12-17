@@ -609,6 +609,14 @@
       <div id="resImport" class="importar-res"></div>
       <button class="opcao" id="btnExportar"><span class="bolha">${ic("cloud-download")}</span>
         <span class="txt"><b>Backup</b><small>Baixar tudo em Excel</small></span>${ic("chevron-right")}</button>
+      <section class="cartao limpeza">
+        <h2 class="cartao-titulo">${ic("trash-2")}Liberar espaço</h2>
+        <p>Exclui todos os lançamentos de um ano inteiro (fixas, gastos, entradas e guardado). As despesas fixas cadastradas continuam.</p>
+        <div class="limpeza-linha">
+          <select id="anoExcluir" aria-label="Ano para excluir"><option value="">Carregando anos…</option></select>
+          <button class="btn btn-perigo" id="btnExcluirAno" disabled>${ic("trash-2")}Excluir ano</button>
+        </div>
+      </section>
       <button class="opcao" id="btnConta"><span class="bolha">${ic("user")}</span>
         <span class="txt"><b>Conta</b><small>${esc(st.user.email)}</small></span>${ic("chevron-right")}</button>
       <button class="opcao sair" id="btnSair"><span class="bolha">${ic("log-out")}</span>
@@ -659,6 +667,7 @@
     arq.onchange = () => arq.files[0] && prepararImportacao(arq.files[0]);
     document.getElementById("btnExportar").onclick = exportar;
     document.getElementById("btnConta").onclick = () => aviso(`Conectado como ${st.user.email}`);
+    carregarAnosParaExcluir();
     document.getElementById("btnSair").onclick = () => sb.auth.signOut();
   }
 
@@ -701,6 +710,56 @@
       alca.addEventListener("pointercancel", soltar);
     });
   }
+
+  // ---------------- Liberar espaço (excluir um ano) ----------------
+  async function carregarAnosParaExcluir() {
+    const sel = document.getElementById("anoExcluir"), btn = document.getElementById("btnExcluirAno");
+    let datas;
+    try { datas = await buscarTudo("data"); } catch (e) { sel.innerHTML = `<option value="">Não consegui carregar</option>`; return; }
+    const cont = {};
+    for (const l of datas) { const a = l.data.slice(0, 4); cont[a] = (cont[a] || 0) + 1; }
+    const anos = Object.keys(cont).sort();
+    if (!document.body.contains(sel)) return; // saiu da tela
+    if (!anos.length) { sel.innerHTML = `<option value="">Nenhum lançamento</option>`; return; }
+    sel.innerHTML = `<option value="">Escolha o ano…</option>` +
+      anos.map((a) => `<option value="${a}">${a} — ${cont[a]} lançamento${cont[a] > 1 ? "s" : ""}</option>`).join("");
+    sel.onchange = () => (btn.disabled = !sel.value);
+    btn.onclick = () => confirmarExclusaoAno(Number(sel.value), cont[sel.value]);
+  }
+
+  const dlgCf = document.getElementById("dlgConfirma");
+  const fCf = document.getElementById("formConfirma");
+  let anoParaExcluir = null;
+  function confirmarExclusaoAno(ano, qtd) {
+    if (!ano) return;
+    anoParaExcluir = ano;
+    document.getElementById("cfAno").textContent = ano;
+    document.getElementById("cfAno2").textContent = ano;
+    document.getElementById("cfTexto").textContent =
+      `Isso apaga os ${qtd} lançamentos de ${ano} para sempre: despesas fixas do mês, gastos, entradas e guardado. Não dá para desfazer.`;
+    fCf.confirmaAno.value = "";
+    document.getElementById("btnConfirmaExcluir").disabled = true;
+    dlgCf.showModal();
+    fCf.confirmaAno.focus();
+  }
+  fCf.confirmaAno.oninput = () =>
+    (document.getElementById("btnConfirmaExcluir").disabled = fCf.confirmaAno.value.trim() !== String(anoParaExcluir));
+  document.getElementById("btnCancelaExcluir").onclick = () => dlgCf.close();
+  document.getElementById("btnBackupAntes").onclick = exportar;
+  fCf.onsubmit = async (ev) => {
+    ev.preventDefault();
+    if (fCf.confirmaAno.value.trim() !== String(anoParaExcluir)) return;
+    const btn = document.getElementById("btnConfirmaExcluir");
+    btn.disabled = true;
+    try {
+      checar(await sb.from("lancamentos").delete()
+        .gte("data", inicioMes(anoParaExcluir, 1)).lt("data", inicioMes(anoParaExcluir + 1, 1)), "excluir o ano");
+      const sobrou = await buscarTudo("data", inicioMes(anoParaExcluir, 1), inicioMes(anoParaExcluir + 1, 1));
+      dlgCf.close();
+      aviso(sobrou.length ? `Restaram ${sobrou.length} lançamentos de ${anoParaExcluir}. Tente de novo.` : `${anoParaExcluir} excluído ✓`, !!sobrou.length);
+      telaAjustes();
+    } catch (e) { btn.disabled = false; }
+  };
 
   async function atualizarFixa(id, campos, msg) {
     try {

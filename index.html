@@ -81,6 +81,21 @@
     </form>
   </dialog>
 
+  <dialog id="dlgConfirma" class="dlg-confirma">
+    <form method="dialog" id="formConfirma">
+      <div class="alca"></div>
+      <div class="confirma-icone"><i data-ic="trash-2"></i></div>
+      <h3>Excluir <span id="cfAno"></span>?</h3>
+      <p id="cfTexto"></p>
+      <button type="button" class="link" id="btnBackupAntes"><i data-ic="cloud-download"></i> Baixar backup antes de excluir</button>
+      <label class="campo">Para confirmar, digite <b id="cfAno2"></b>
+        <span class="entrada"><i data-ic="lock"></i><input name="confirmaAno" inputmode="numeric" autocomplete="off" maxlength="4"></span>
+      </label>
+      <button type="submit" class="btn btn-perigo-forte" id="btnConfirmaExcluir" disabled><i data-ic="trash-2"></i>Excluir definitivamente</button>
+      <button type="button" class="btn btn-claro" id="btnCancelaExcluir">Cancelar</button>
+    </form>
+  </dialog>
+
   <input type="file" id="arqPlanilha" accept=".xlsx,.xls" hidden>
   <div id="aviso" class="aviso" hidden></div>
 

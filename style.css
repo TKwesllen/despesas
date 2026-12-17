@@ -255,6 +255,20 @@ button:disabled { opacity: .55; cursor: default; }
 .check input { width: auto; margin-top: 3px; }
 .erro { color: var(--coral-forte); font-size: .9rem; min-height: 1.2em; }
 
+/* Liberar espaço */
+.limpeza { margin-top: 12px; }
+.limpeza p { margin: 0 0 12px; color: var(--suave); font-size: .92rem; }
+.limpeza-linha { display: flex; gap: 10px; }
+.limpeza-linha select { flex: 1; }
+.limpeza-linha .btn { white-space: nowrap; }
+.btn-perigo-forte { background: var(--coral-forte); color: #fff; }
+.dlg-confirma { text-align: left; }
+.confirma-icone { width: 56px; height: 56px; border-radius: 50%; background: var(--coral-claro); display: grid; place-items: center; margin-bottom: 10px; }
+.confirma-icone .ic { width: 28px; height: 28px; color: var(--coral-forte); }
+.dlg-confirma p { margin: 0 0 6px; color: var(--texto); }
+.dlg-confirma .link { display: inline-flex; align-items: center; gap: 6px; padding: 4px 0 14px; }
+.dlg-confirma .link .ic { width: 16px; height: 16px; }
+
 /* ---------- Login ---------- */
 .login-tela { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
 .login-cartao { width: min(100%, 460px); background: #FBFCFA; border-radius: 26px; overflow: hidden; box-shadow: 0 10px 40px rgba(16,60,51,.12); }
