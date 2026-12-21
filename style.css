@@ -198,6 +198,8 @@ button:disabled { opacity: .55; cursor: default; }
 
 .pill-valor:focus-within { outline: 2px solid var(--esmeralda); border-color: transparent; }
 .pill-valor span { flex: 1; text-align: right; white-space: nowrap; }
+.pill-valor.auto { background: var(--verde-claro); border-color: var(--verde-claro-2); color: var(--verde-texto); cursor: default; }
+.pill-valor.auto .ic { color: var(--verde-texto); }
 .linha-item > .pill-valor:not(label) { width: auto; min-width: 124px; }
 .pill-valor .ic { width: 16px; height: 16px; color: var(--titulo); }
 .salvo { outline: 2px solid #3BB07F !important; }

@@ -179,6 +179,18 @@
     return isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : NaN;
   }
 
+  // "10%" -> { percentual: 10, valor_padrao: null } · "50" -> { valor_padrao: 50, percentual: null } · "" -> ambos null
+  function lerPadrao(txt) {
+    const t = String(txt ?? "").trim();
+    if (!t || t === "—") return { valor_padrao: null, percentual: null };
+    if (t.includes("%")) {
+      const p = Number(t.replace("%", "").replace(",", ".").trim());
+      return p > 0 && p <= 100 ? { percentual: Math.round(p * 100) / 100, valor_padrao: null } : null;
+    }
+    const v = lerValor(t);
+    return Number.isNaN(v) ? null : { valor_padrao: v, percentual: null };
+  }
+
   let avisoTimer;
   function aviso(msg, ruim) {
     const el = document.getElementById("aviso");
@@ -201,7 +213,7 @@
     }
   }
 
-  async function carregarMes() {
+  async function carregarMes(semSync) {
     const r = await sb.from("lancamentos").select("*")
       .gte("data", inicioMes(st.ano, st.mes)).lt("data", proxMes(st.ano, st.mes))
       .order("data", { ascending: false }).order("criado_em", { ascending: false });
@@ -212,6 +224,34 @@
     checar(rp, "carregar o mês anterior");
     st.prev = rp.data.length ? { ...totaisDe(rp.data), nome: ABREV_MES[mAnt - 1].toLowerCase() } : null;
     st.todos = null; // dados mudaram: a busca recarrega
+    if (!semSync && (await sincronizarPercentuais())) await carregarMes(true);
+  }
+
+  // ---------------- Fixas por porcentagem (dízimo 10%, oferta 3%…) ----------------
+  const ehPct = (f) => f.percentual !== null && f.percentual !== undefined && Number(f.percentual) > 0;
+  const fmtPct = (v) => String(Number(v)).replace(".", ",") + "%";
+  // Do mês atual em diante o valor é calculado; meses passados ficam com o que foi lançado.
+  const mesAutomatico = () => st.ano * 12 + st.mes >= hoje.getFullYear() * 12 + hoje.getMonth() + 1;
+  async function sincronizarPercentuais() {
+    if (!mesAutomatico()) return false;
+    const pcts = st.fixas.filter((f) => f.ativo && ehPct(f));
+    if (!pcts.length) return false;
+    const entradas = st.lancs.filter((l) => l.tipo === "receita").reduce((s, l) => s + Number(l.valor), 0);
+    let mudou = false;
+    for (const f of pcts) {
+      const alvo = Math.round(entradas * Number(f.percentual)) / 100;
+      const atual = st.lancs.find((l) => l.tipo === "fixa" && l.fixa_id === f.id);
+      if (!alvo) {
+        if (atual) { checar(await sb.from("lancamentos").delete().eq("id", atual.id), "atualizar " + f.nome); mudou = true; }
+      } else if (!atual) {
+        checar(await sb.from("lancamentos").insert({ tipo: "fixa", fixa_id: f.id, descricao: f.nome, valor: alvo, data: inicioMes(st.ano, st.mes) }), "calcular " + f.nome);
+        mudou = true;
+      } else if (Math.abs(Number(atual.valor) - alvo) > 0.004) {
+        checar(await sb.from("lancamentos").update({ valor: alvo }).eq("id", atual.id), "atualizar " + f.nome);
+        mudou = true;
+      }
+    }
+    return mudou;
   }
 
   async function buscarTudo(colunas, de, ate) {
@@ -415,6 +455,11 @@
           <div id="listaFixas">
             ${fixasMes.map((f) => {
               const l = porFixa.get(f.id);
+              if (f.ativo && ehPct(f) && mesAutomatico())
+                return `<div class="linha-item">${ic(iconeDe(f.nome, "fixa"))}
+                  <span class="nome">${esc(f.nome)}<small>automático · ${fmtPct(f.percentual)} das entradas</small></span>
+                  <span class="pill-valor auto" title="Calculado sozinho a partir das entradas do mês"><span>${brl(l ? l.valor : 0)}</span>${ic("percent")}</span>
+                </div>`;
               return `<div class="linha-item ${f.ativo ? "" : "inativa"}">${ic(iconeDe(f.nome, "fixa"))}
                 <span class="nome">${esc(f.nome)}${f.ativo ? "" : "<small>excluída</small>"}</span>
                 <label class="pill-valor"><input data-fixa="${f.id}" inputmode="decimal"
@@ -546,7 +591,8 @@
 
   // Ao abrir o mês atual sem nenhuma fixa lançada, copia sozinho do mês anterior (uma vez por mês)
   async function autoPreencherFixas() {
-    if (!ehMesAtual() || st.lancs.some((l) => l.tipo === "fixa")) return;
+    const idsPct = new Set(st.fixas.filter(ehPct).map((f) => f.id));
+    if (!ehMesAtual() || st.lancs.some((l) => l.tipo === "fixa" && !idsPct.has(l.fixa_id))) return;
     const chave = `fixasAuto:${st.user.id}:${st.ano}-${pad(st.mes)}`;
     try { if (localStorage.getItem(chave)) return; localStorage.setItem(chave, "1"); } catch (e) { /* sem storage: segue */ }
     const n = await preencherFixas(true);
@@ -562,7 +608,7 @@
       checar(r, "ler o mês anterior");
       const anterior = new Map(r.data.map((l) => [l.fixa_id, Number(l.valor)]));
       const jaTem = new Set(st.lancs.filter((l) => l.tipo === "fixa").map((l) => l.fixa_id));
-      const novos = st.fixas.filter((f) => f.ativo && !jaTem.has(f.id)).map((f) => {
+      const novos = st.fixas.filter((f) => f.ativo && !ehPct(f) && !jaTem.has(f.id)).map((f) => {
         const valor = anterior.get(f.id) ?? (f.valor_padrao !== null ? Number(f.valor_padrao) : null);
         return valor ? { tipo: "fixa", fixa_id: f.id, descricao: f.nome, valor, data: inicioMes(st.ano, st.mes) } : null;
       }).filter(Boolean);
@@ -786,17 +832,17 @@
               <span class="grip" title="Arraste para reordenar">${ic("grip-vertical")}</span>
               ${ic(iconeDe(f.nome, "fixa"))}
               <input class="cfg-nome" value="${esc(f.nome)}" maxlength="40" aria-label="Nome">
-              <input class="cfg-padrao" value="${f.valor_padrao !== null ? brl(f.valor_padrao) : ""}" placeholder="—" inputmode="decimal" aria-label="Valor padrão">
+              <input class="cfg-padrao" value="${ehPct(f) ? fmtPct(f.percentual) : f.valor_padrao !== null ? brl(f.valor_padrao) : ""}" placeholder="—" aria-label="Valor padrão ou porcentagem">
               <button class="lixo" title="Excluir">${ic("trash-2")}</button>
             </div>`).join("")}
         </div>
         <form class="nova-fixa" id="formNovaFixa" hidden>
           <input name="nome" placeholder="Nome da despesa" required maxlength="40">
-          <input name="padrao" placeholder="Padrão" inputmode="decimal">
+          <input name="padrao" placeholder="R$ ou %">
           <button class="btn btn-primario" type="submit">Salvar</button>
         </form>
         <button class="btn btn-nova" id="btnNovaFixa">${ic("plus")}Nova despesa fixa</button>
-        <p class="nota">Toque no nome ou no valor para editar. O valor é o padrão usado em “Preencher” no mês. Ao excluir, os meses antigos continuam com o que já tinham.</p>
+        <p class="nota">Toque no nome ou no valor para editar. Valor em reais (ex.: 50) é o padrão usado em “Preencher”. Valor em porcentagem (ex.: 10%) é calculado sozinho sobre as entradas do mês, do mês atual em diante. Ao excluir, os meses antigos continuam com o que já tinham.</p>
         ${arquivadas.length ? `<p class="nota">Excluídas: ${arquivadas.map((f) => `<button class="link" style="padding:0" data-reativar="${f.id}">${esc(f.nome)} (restaurar)</button>`).join(" · ")}</p>` : ""}
       </section>
 
@@ -837,12 +883,15 @@
         if (!nome) { nomeInp.value = f.nome; return; }
         await atualizarFixa(id, { nome }, "Nome salvo ✓");
       };
-      padInp.onfocus = () => { padInp.value = f.valor_padrao !== null ? num2(f.valor_padrao) : ""; padInp.select(); };
+      const mostrar = () => (padInp.value = ehPct(f) ? fmtPct(f.percentual) : f.valor_padrao !== null ? brl(f.valor_padrao) : "");
+      padInp.onfocus = () => { padInp.value = ehPct(f) ? fmtPct(f.percentual) : f.valor_padrao !== null ? num2(f.valor_padrao) : ""; padInp.select(); };
       padInp.onblur = async () => {
-        const v = lerValor(padInp.value);
-        if (Number.isNaN(v)) { aviso("Valor inválido", true); padInp.value = f.valor_padrao !== null ? brl(f.valor_padrao) : ""; return; }
-        if (v === (f.valor_padrao !== null ? Number(f.valor_padrao) : null)) { padInp.value = v !== null ? brl(v) : ""; return; }
-        await atualizarFixa(id, { valor_padrao: v }, "Valor salvo ✓");
+        const v = lerPadrao(padInp.value);
+        if (!v) { aviso("Use um valor (ex.: 50) ou uma porcentagem (ex.: 10%)", true); mostrar(); return; }
+        const igual = (v.percentual ?? null) === (ehPct(f) ? Number(f.percentual) : null) &&
+          (v.valor_padrao ?? null) === (f.valor_padrao !== null ? Number(f.valor_padrao) : null);
+        if (igual) { mostrar(); return; }
+        await atualizarFixa(id, v, v.percentual ? `${f.nome}: ${fmtPct(v.percentual)} das entradas ✓` : "Valor salvo ✓");
       };
       [nomeInp, padInp].forEach((i) => (i.onkeydown = (e) => { if (e.key === "Enter") i.blur(); }));
       linha.querySelector(".lixo").onclick = async () => {
@@ -858,10 +907,10 @@
     document.getElementById("btnNovaFixa").onclick = () => { formNova.hidden = !formNova.hidden; if (!formNova.hidden) formNova.nome.focus(); };
     formNova.onsubmit = async (ev) => {
       ev.preventDefault();
-      const padrao = lerValor(formNova.padrao.value);
-      if (Number.isNaN(padrao)) { aviso("Valor padrão inválido", true); return; }
+      const padrao = lerPadrao(formNova.padrao.value);
+      if (!padrao) { aviso("Use um valor (ex.: 50) ou uma porcentagem (ex.: 3%)", true); return; }
       try {
-        checar(await sb.from("despesas_fixas").insert({ nome: formNova.nome.value.trim(), valor_padrao: padrao, ordem: ativas.length }), "criar");
+        checar(await sb.from("despesas_fixas").insert({ nome: formNova.nome.value.trim(), ...padrao, ordem: ativas.length }), "criar");
         aviso("Despesa fixa criada ✓");
         await carregarFixas(); telaAjustes();
       } catch (e) { /* aviso já mostrado */ }

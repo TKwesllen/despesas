@@ -9,6 +9,7 @@ create table if not exists public.despesas_fixas (
   user_id      uuid not null default auth.uid() references auth.users(id) on delete cascade,
   nome         text not null check (length(trim(nome)) > 0),
   valor_padrao numeric(12,2) check (valor_padrao is null or valor_padrao >= 0),
+  percentual   numeric(5,2) check (percentual is null or (percentual > 0 and percentual <= 100)), -- ex.: dízimo 10 = 10% das entradas
   ordem        int  not null default 0,
   ativo        boolean not null default true,   -- "excluir" no app só arquiva, para não perder o histórico
   criado_em    timestamptz not null default now()
@@ -32,6 +33,9 @@ create table if not exists public.lancamentos (
 );
 alter table public.lancamentos add column if not exists grupo uuid;
 create index if not exists lancamentos_grupo_idx on public.lancamentos (grupo) where grupo is not null;
+
+alter table public.despesas_fixas add column if not exists percentual numeric(5,2)
+  check (percentual is null or (percentual > 0 and percentual <= 100));
 
 create index if not exists lancamentos_user_data_idx on public.lancamentos (user_id, data);
 create index if not exists despesas_fixas_user_idx   on public.despesas_fixas (user_id);
