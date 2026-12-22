@@ -293,6 +293,16 @@ button:disabled { opacity: .55; cursor: default; }
 .limpeza-linha { display: flex; gap: 10px; }
 .limpeza-linha select { flex: 1; }
 .limpeza-linha .btn { white-space: nowrap; }
+.uso { margin-bottom: 6px; }
+.uso-topo { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.uso-topo b { font-size: 1.5rem; color: var(--titulo); }
+.uso-topo span { color: var(--suave); }
+.uso-barra { height: 12px; background: var(--hover); border-radius: 8px; overflow: hidden; }
+.uso-barra div { height: 100%; background: var(--esmeralda); border-radius: 8px; }
+.uso-barra.medio div { background: #E0A030; }
+.uso-barra.alto div { background: var(--coral-forte); }
+.sub-titulo { display: flex; align-items: center; gap: 8px; font-size: 1.02rem; color: var(--titulo); margin: 18px 0 6px; padding-top: 14px; border-top: 1px solid var(--linha); }
+.sub-titulo .ic { width: 18px; height: 18px; }
 .btn-perigo-forte { background: var(--coral-forte); color: #fff; }
 .dlg-confirma { text-align: left; }
 .confirma-icone { width: 56px; height: 56px; border-radius: 50%; background: var(--coral-claro); display: grid; place-items: center; margin-bottom: 10px; }

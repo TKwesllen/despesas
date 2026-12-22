@@ -72,3 +72,15 @@ grant select, insert, update, delete on public.lancamentos    to authenticated;
 create or replace function public.ping() returns text
 language sql stable set search_path = '' as $$ select 'ok'::text $$;
 grant execute on function public.ping() to anon, authenticated;
+
+-- Uso do banco para a tela de Ajustes (só para usuário logado)
+create or replace function public.uso_banco() returns json
+language sql stable security definer set search_path = '' as $$
+  select json_build_object(
+    'banco', pg_database_size(current_database()),
+    'lancamentos', pg_total_relation_size('public.lancamentos'),
+    'fixas', pg_total_relation_size('public.despesas_fixas')
+  );
+$$;
+revoke execute on function public.uso_banco() from public, anon;
+grant execute on function public.uso_banco() to authenticated;

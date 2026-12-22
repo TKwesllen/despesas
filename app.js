@@ -861,7 +861,9 @@
       <button class="opcao" id="btnExportar"><span class="bolha">${ic("cloud-download")}</span>
         <span class="txt"><b>Backup</b><small>Baixar tudo em Excel</small></span>${ic("chevron-right")}</button>
       <section class="cartao limpeza">
-        <h2 class="cartao-titulo">${ic("trash-2")}Liberar espaço</h2>
+        <h2 class="cartao-titulo">${ic("layers")}Espaço do banco</h2>
+        <div id="usoBanco" class="uso"><p class="nota" style="margin:0">Calculando…</p></div>
+        <h3 class="sub-titulo">${ic("trash-2")}Liberar espaço</h3>
         <p>Exclui todos os lançamentos de um ano inteiro (fixas, gastos, entradas e guardado). As despesas fixas cadastradas continuam.</p>
         <div class="limpeza-linha">
           <select id="anoExcluir" aria-label="Ano para excluir"><option value="">Carregando anos…</option></select>
@@ -983,11 +985,34 @@
     for (const l of datas) { const a = l.data.slice(0, 4); cont[a] = (cont[a] || 0) + 1; }
     const anos = Object.keys(cont).sort();
     if (!document.body.contains(sel)) return; // saiu da tela
+    mostrarUso(datas.length, anos.length);
     if (!anos.length) { sel.innerHTML = `<option value="">Nenhum lançamento</option>`; return; }
     sel.innerHTML = `<option value="">Escolha o ano…</option>` +
       anos.map((a) => `<option value="${a}">${a} — ${cont[a]} lançamento${cont[a] > 1 ? "s" : ""}</option>`).join("");
     sel.onchange = () => (btn.disabled = !sel.value);
     btn.onclick = () => confirmarExclusaoAno(Number(sel.value), cont[sel.value]);
+  }
+
+  // Uso do banco x limite do plano grátis (500 MB)
+  const LIMITE_BANCO = 500 * 1024 * 1024;
+  const mb = (b) => (b / 1048576).toLocaleString("pt-BR", { minimumFractionDigits: b < 10485760 ? 2 : 1, maximumFractionDigits: b < 10485760 ? 2 : 1 }) + " MB";
+  async function mostrarUso(qtdLanc, qtdAnos) {
+    const el = document.getElementById("usoBanco");
+    const r = await sb.rpc("uso_banco");
+    if (!document.body.contains(el)) return;
+    if (r.error || !r.data) { el.innerHTML = `<p class="nota" style="margin:0">Não consegui ler o uso do banco agora.</p>`; return; }
+    const u = r.data, pct = (u.banco / LIMITE_BANCO) * 100;
+    const seus = u.lancamentos + u.fixas;
+    const livre = Math.max(0, LIMITE_BANCO - u.banco);
+    const porAno = qtdAnos && qtdLanc ? (u.lancamentos / qtdLanc) * (qtdLanc / qtdAnos) : 0;
+    const anosCabem = porAno ? Math.floor(livre / porAno) : null;
+    const nivel = pct >= 90 ? "alto" : pct >= 70 ? "medio" : "ok";
+    el.innerHTML = `
+      <div class="uso-topo"><b>${mb(u.banco)}</b><span>de 500 MB · ${pct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</span></div>
+      <div class="uso-barra ${nivel}"><div style="width:${Math.max(0.6, Math.min(100, pct))}%"></div></div>
+      <p class="nota">Seus lançamentos e despesas fixas ocupam <b>${mb(seus)}</b>. O resto é a estrutura do próprio Supabase (login e sistema).
+        ${anosCabem !== null ? `No seu ritmo atual, ainda cabem <b>${anosCabem > 1000 ? "mais de 1.000 anos" : "uns " + anosCabem.toLocaleString("pt-BR") + " anos"}</b> de lançamentos.` : ""}
+        ${pct >= 80 ? `<br><b style="color:var(--coral-forte)">Perto do limite: ao passar de 500 MB o banco fica só para leitura.</b>` : ""}</p>`;
   }
 
   const dlgCf = document.getElementById("dlgConfirma");
