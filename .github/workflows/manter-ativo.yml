@@ -1,11 +1,11 @@
-# Faz uma consulta simples no Supabase a cada 2 dias,
+# Faz uma consulta no Supabase 2 vezes por dia (grava e le no banco),
 # para o projeto gratuito nao ser pausado por falta de uso.
 # Le a URL e a chave publica direto do config.js (nao precisa de secrets).
 name: Manter Supabase ativo
 
 on:
   schedule:
-    - cron: "17 11 */2 * *"   # a cada 2 dias, 08:17 de Brasilia
+    - cron: "17 11,23 * * *"  # todo dia, 08:17 e 20:17 de Brasilia
   workflow_dispatch:          # botao "Run workflow" para testar na mao
 
 jobs:
